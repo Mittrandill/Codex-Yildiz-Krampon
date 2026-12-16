@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.env
+.env.*
+P0/tests/evidence/
+/Iki_Tas_Arasi_Ana_Prompt.md
+/Iki_Tas_Arasi_PRD.pdf
