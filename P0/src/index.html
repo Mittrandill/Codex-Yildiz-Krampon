@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Yıldız Krampon · İki Taş Arası</title>
+    <style>
+      /*css*/
+    </style>
+  </head>
+  <body>
+    <canvas id="pitch" aria-label="Yelburnu'nda üçe üç futbol sahası"></canvas>
+    <div id="hud">
+      <header>
+        <div id="brand">
+          <svg viewBox="0 0 68 55" width="62">
+            <path fill="#ffcd44" d="m42 1 5 17 19 1-16 11 2 19-15-11-19 11 8-19-13-11 20-1z" />
+            <path stroke="#fff8df" stroke-width="4" d="m6 28 15 1M0 36h17M6 44h8" />
+          </svg>
+          <div>YILDIZ<br /><b>KRAMPON</b></div>
+        </div>
+        <div class="score">
+          <div class="teams">
+            <svg viewBox="0 0 32 36">
+              <path
+                fill="#0b9998"
+                stroke="#ffedc5"
+                stroke-width="2"
+                d="M2 3Q16 0 30 3V19Q29 29 16 34 3 29 2 19Z"
+              />
+              <path fill="#ffcf44" d="m16 6 2.6 6 6.4 1-5 4 1 6-5-3-6 3 1-6-4-4 6-1Z" />
+            </svg>
+            <span>YEL</span><strong id="goals">0 <i>–</i> 0</strong><span>TAŞ</span>
+            <svg viewBox="0 0 32 36">
+              <path
+                fill="#d84b32"
+                stroke="#ffedc5"
+                stroke-width="2"
+                d="M2 3Q16 0 30 3V19Q29 29 16 34 3 29 2 19Z"
+              />
+              <path stroke="#ffeece" stroke-width="4" fill="none" d="m5 14 11 8 11-8M5 7l11 8 11-8" />
+            </svg>
+          </div>
+          <div class="time"><span id="half">1. DEVRE</span><b id="clock">01:30</b></div>
+            <div id="restart" hidden><span id="restartLabel"></span><i></i></div>
+        </div>
+        <div class="tools">
+          <button id="sound" class="square" aria-label="Ses" title="Ses"></button
+          ><button
+            id="pause"
+            class="square"
+            aria-label="Duraklat ve ayarlar"
+            title="Duraklat ve ayarlar (Esc)"
+          >
+            <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14" /></svg>
+          </button>
+        </div>
+      </header>
+      <div id="me" class="tag">SEN</div>
+      <div id="receiver" class="tag" hidden></div>
+      <div id="carrier" class="tag" hidden></div>
+      <div id="aim" hidden></div>
+      <div id="cue" class="tag" hidden>›› ASYA · İKİ TIK</div>
+      <div id="call" class="tag" hidden>Buraya!</div>
+      <div id="notice" role="status" hidden></div>
+      <div id="moves" hidden>
+        <button id="prevMove" aria-label="Önceki hareket">‹</button>
+        <div><strong id="moveName"></strong><span id="moveKey"></span><i></i></div>
+        <button id="nextMove" aria-label="Sonraki hareket">›</button>
+        <button id="exitMoves" aria-label="Hareketlerden çık">×</button>
+      </div>
+      <footer>
+        <div id="intro">
+          <small
+            ><svg viewBox="0 0 24 24">
+              <path d="M12 22c-3-4-8-9-8-13a8 8 0 0 1 16 0c0 4-5 9-8 13Z" />
+              <circle cx="12" cy="9" r="2.8" /></svg
+            >YELBURNU <i>•</i> 3'E 3</small
+          >
+          <h1>İki Taş Arası</h1>
+        </div>
+        <div id="energy" hidden>
+          <b>10</b>
+          <div>
+            <strong>SEN</strong> <span id="direction"></span>
+            <div class="bar"><div id="stamina"></div></div>
+            <div class="bar power" id="power" hidden><div id="force"></div></div>
+          </div>
+        </div>
+        <button id="start" class="primary">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3v18l15-9z" /></svg>Maça başla
+          <kbd>Enter</kbd>
+        </button>
+        <div id="tips" hidden></div>
+        <button id="help">
+          <svg viewBox="0 0 24 24">
+            <path d="M7 6h10c3 0 4 3 5 11 0 3-2 4-4 2l-3-3H9l-3 3c-2 2-4 1-4-2C3 9 4 6 7 6Z" />
+            <path d="M6 11h4m-2-2v4m7-1h.1m2-2h.1" /></svg
+          >Kontroller
+        </button>
+      </footer>
+      <div id="touch" hidden>
+        <div id="stick"><div id="nub"></div></div>
+        <div id="actions">
+          <button data-key="skill">Makas</button><button data-key="through">Ara pas</button
+          ><button data-key="cross">Orta</button><button data-key="shoot">Şut</button
+          ><button data-key="pass">Pas</button>
+          <button data-key="slide" hidden>Kay</button>
+          <button data-key="shoulder" hidden>Omuz</button>
+          <button data-key="roll" hidden>Taban</button>
+          <button data-key="roulette" hidden>Rulet</button>
+        </div>
+      </div>
+    </div>
+    <div id="overlay" hidden>
+      <section role="dialog" aria-modal="true" aria-labelledby="title"><div id="panel"></div></section>
+    </div>
+    <script>
+      /*js*/
+    </script>
+  </body>
+</html>
