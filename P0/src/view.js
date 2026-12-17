@@ -1,25 +1,20 @@
+import { gait } from './life.ts'
+import { createVillage } from './village.js'
 import * as T from 'three'
-import { texture, coast } from './coast'
-import { pose } from './poses'
-import { clamp, dist, GOAL, tricks, v } from './match'
+import { texture, coast, runningDust } from './coast.js'
+import { groundStrike, pose } from './poses.js'
+import { clamp, dist, FOLLOW_TICKS, GOAL, tricks, v } from './match.ts'
+import { uniform } from './kit.js'
+import { shirtPrint } from './career.ts'
+import { createScenes } from './scenes.js'
+export const ballRadius = 0.169,
+  ballLift = 0.052
 const pi = Math.PI
-const sphere = new T.SphereGeometry(1, 12, 9),
-  cube = new T.BoxGeometry(),
-  mats = new Map()
 const joint = (o, x = 0, y = 0, z = 0) => {
   const g = new T.Group()
   g.position.set(x, y, z)
   o.add(g)
   return g
-}
-function part(o, c, x, y, z, w, h, d, g = sphere) {
-  if (!mats.has(c)) mats.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.93 }))
-  const mesh = new T.Mesh(g, mats.get(c))
-  mesh.position.set(x, y, z)
-  mesh.scale.set(w, h, d)
-  mesh.castShadow = true
-  o.add(mesh)
-  return mesh
 }
 function shadow(o, size) {
   const disk = new T.Mesh(
@@ -41,115 +36,48 @@ function shadow(o, size) {
   o.add(disk)
   return disk
 }
-function athlete(scene, id) {
-  const obj = joint(scene),
-    body = joint(obj, 0, 0.77),
-    skin = ['#cb814d', '#eba672', '#9f5936', '#c87e53', '#efb980', '#975430'][id]
-  const hair = ['#281918', '#542a20', '#331e15', '#b55a29', '#352727', '#22191a'][id]
-  const shirt = id < 3 ? '#007784' : '#ed4429',
-    trim = id < 3 ? '#ffd058' : '#fff4d2',
-    short = id < 3 ? '#103344' : '#812529'
-  shadow(obj, 1.35)
-  const legs = [],
-    arms = []
-  for (const side of [-1, 1]) {
-    const thigh = joint(body, 0.126 * side, 0, 0)
-    part(thigh, short, 0, -0.09, 0, 0.109, 0.166, 0.129)
-    part(thigh, skin, 0, -0.257, 0, 0.081, 0.153, 0.078)
-    const calf = joint(thigh, 0, -0.334)
-    part(calf, '#fff9e6', 0, -0.145, -0.006, 0.077, 0.19, 0.082)
-    part(calf, shirt, 0, -0.049, 0, 0.08, 0.038, 0.086)
-    const foot = joint(calf, 0, -0.325)
-    part(foot, id === 0 ? '#ffba17' : '#24212b', 0, -0.037, 0.054, 0.099, 0.077, 0.162)
-    part(foot, '#171c24', 0, -0.084, 0.055, 0.103, 0.034, 0.157)
-    legs.push({ thigh, calf, foot })
-    const arm = joint(body, side * 0.224, 0.466, 0)
-    arm.rotation.z = side * 0.18
-    part(arm, shirt, 0, -0.058, 0, 0.106, 0.14, 0.125)
-    part(arm, trim, 0, -0.151, 0, 0.09, 0.035, 0.097)
-    part(arm, skin, 0, -0.227, 0, 0.069, 0.102, 0.074)
-    const fore = joint(arm, 0, -0.293)
-    part(fore, skin, 0, -0.103, 0, 0.063, 0.154, 0.069)
-    part(fore, skin, 0, -0.248, 0, 0.071, 0.091, 0.073)
-    if (id === 1) part(fore, '#ffcb31', 0, -0.185, 0, 0.074, 0.035, 0.08)
-    arms.push({ arm, fore })
-  }
-  part(body, short, 0, 0.014, 0, 0.246, 0.115, 0.156)
-  part(body, shirt, 0, 0.292, 0, 0.26, 0.34, 0.17)
-  part(body, shirt, 0, 0.413, 0, 0.294, 0.173, 0.17)
-  part(body, shirt, 0, 0.105, 0, 0.234, 0.103, 0.163)
-  part(body, skin, 0, 0.602, 0, 0.095, 0.134, 0.094)
-  part(body, trim, 0, 0.553, 0, 0.149, 0.054, 0.139)
-  part(body, trim, -0.114, 0.414, 0.155, 0.042, 0.048, 0.017)
-  const head = joint(body, 0, 0.824, 0.022)
-  part(head, skin, 0, 0, 0, 0.246, 0.271, 0.232)
-  for (const side of [-1, 1]) {
-    part(head, skin, side * 0.229, 0, 0.01, 0.048, 0.061, 0.052)
-    part(head, '#211b1b', side * 0.095, -0.006, 0.215, 0.024, 0.035, 0.016)
-    part(head, hair, side * 0.094, 0.057, 0.216, 0.051, 0.015, 0.015)
-  }
-  part(head, skin, 0, -0.065, 0.225, 0.032, 0.031, 0.03)
-  part(head, '#803b31', 0, -0.127, 0.201, 0.05, 0.009, 0.013)
-  part(head, hair, 0, 0.12, -0.035, 0.261, 0.22, 0.249)
-  part(head, hair, 0, 0.024, -0.128, 0.245, 0.227, 0.158)
-  for (let j = 0; j < 7; j++) {
-    const ang = (j * pi * 2) / 7
-    part(
-      head,
-      hair,
-      0.17 * Math.cos(ang),
-      0.234 + Math.sin(id + j) * 0.028,
-      0.152 * Math.sin(ang) - 0.015,
-      0.115,
-      id === 2 ? 0.151 : 0.108,
-      0.122,
-    )
-  }
-  if ([1, 5].includes(id)) {
-    part(head, trim, 0, 0.24, -0.22, 0.084, 0.08, 0.089)
-    part(head, hair, 0, 0.17, -0.344, 0.14, 0.169, 0.178)
-    part(head, hair, 0, 0.01, -0.407, 0.122, 0.191, 0.128)
-  }
-  if (id === 4) part(head, '#e3b130', 0, 0.095, 0, 0.267, 0.052, 0.251)
-  const number = new T.Mesh(
-    new T.PlaneGeometry(0.27, 0.26),
-    new T.MeshBasicMaterial({
-      map: texture(96, 96, (c) => {
-        c.fillStyle = '#fff5d7'
-        c.font = '900 78px Arial'
-        c.textAlign = 'center'
-        c.fillText([10, 8, 7, 1, 4, 9][id], 48, 77)
-      }),
-      transparent: true,
-    }),
-  )
-  number.rotation.y = pi
-  number.position.set(0, 0.333, -0.172)
-  body.add(number)
-  return (p, tick, cue, ball) => {
+export function createAthlete(scene, id, profile = null) {
+  const obj = joint(scene)
+  const { body, head, arms, legs, blink } = uniform(obj, id, profile)
+  function update(p, tick, cue, ball) {
+    blink(tick)
+    head.rotation.y = p.look ?? 0
     obj.position.x = p.x
     obj.position.z = p.z
+    const point = !p.motion && p.follow > tick ? p.foot?.contact : null
+    const elapsed = tick - (p.follow - FOLLOW_TICKS)
+    const facing = point?.face ?? p.face
     obj.rotation.y = Math.atan2(p.face.x, p.face.z)
+    if (point && elapsed < 6) {
+      const delta = Math.atan2(facing.x, facing.z) - obj.rotation.y
+      obj.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - elapsed / 6)
+    }
     const speed = p.v ? Math.hypot(p.v.x, p.v.z) : 3
     const moving = Math.min(1, speed / 3),
       swing = Math.sin(p.step) * moving
+    body.position.x = body.position.z = 0
     body.position.y = 0.77 + Math.abs(swing) * 0.046 + 0.007 * Math.sin(tick * 0.065 + id)
     body.rotation.x = 0.05 + speed * 0.022
     body.rotation.y = 0.09 * swing
     body.rotation.z = 0
     head.rotation.z = 0
-    head.rotation.x = -0.03 - speed * 0.013
-    const sign = p.foot && p.foot.x * p.face.z - p.foot.z * p.face.x < 0 ? -1 : 1
+    head.rotation.x = (profile?.street ? -0.157 : -0.03) - speed * 0.013
+    const legSide = (offset) => (offset < 0 || (profile?.foot && Math.abs(offset) < 0.001) ? -1 : 1)
+    const sign = p.foot ? legSide(p.foot.x * facing.z - p.foot.z * facing.x) : 1
     const wind = p.kick?.kind === 'shoot' ? (tick - p.kick.start) / (p.kick.at - p.kick.start) : 0
     const swingThrough =
-      p.action === 'shoot' && p.follow > tick ? Math.sin((pi * (p.follow - tick)) / 12) : 0
+      p.action === 'shoot' && p.follow > tick ? Math.sin((pi * (p.follow - tick)) / FOLLOW_TICKS) : 0
     const drive = Math.sin(pi * wind)
     const guard = p.motion || p.kick ? 0 : p.guard
     body.position.y -= 0.055 * guard
     body.rotation.x += 0.15 * guard
     head.rotation.x -= 0.14 * guard
     body.rotation.x += 0.17 * swingThrough - 0.11 * drive
-    const kickingSide = p.kick?.direct ? sign : 1
+    const cushion = p.action === 'cushion' && p.follow > tick ? (p.follow - tick) / 15 : 0
+    body.rotation.x -= 0.24 * cushion
+    head.rotation.x += 0.2 * cushion
+    const preparing = p.kick && !p.motion
+    const kickingSide = preparing ? legSide((ball.x - p.x) * p.face.z - (ball.z - p.z) * p.face.x) : 1
     body.rotation.y += 0.23 * kickingSide * drive - 0.26 * sign * swingThrough
     for (let j = 0; j < 2; j++) {
       const s = j ? 1 : -1,
@@ -163,16 +91,16 @@ function athlete(scene, id) {
       thigh.scale.y = calf.scale.y = 1
       foot.rotation.x = -0.09 - 0.22 * guard
       foot.position.set(0, -0.325, 0)
-      if (p.kick && !p.motion && s === kickingSide)
+      if (preparing && s === kickingSide)
         thigh.rotation.x += 0.58 * Math.sin((pi * (tick - p.kick.start)) / (p.kick.at - p.kick.start))
       if (s === kickingSide) calf.rotation.x += 0.82 * drive
-      if (p.follow > tick && !p.motion && sign === s) {
-        const k = (p.follow - tick) / (p.action === 'touch' ? 6 : 12)
+      if (p.follow > tick && !p.motion && !cushion && sign === s) {
+        const k = (p.follow - tick) / (p.action === 'touch' ? 6 : FOLLOW_TICKS)
         // Solve a bent knee in hip space. The boot stays parented to the shin.
         const contact = new T.Vector3(
-          p.foot.x * p.face.z - p.foot.z * p.face.x,
+          p.foot.x * facing.z - p.foot.z * facing.x,
           0.17,
-          p.foot.x * p.face.x + p.foot.z * p.face.z,
+          p.foot.x * facing.x + p.foot.z * facing.z,
         )
         contact.z -= Math.sign(contact.z) * Math.min(0.19, Math.abs(contact.z))
         const desired = body.worldToLocal(obj.localToWorld(contact)).sub(thigh.position)
@@ -190,63 +118,314 @@ function athlete(scene, id) {
       arm.rotation.z = s * (0.19 + 0.55 * drive + 0.47 * swingThrough)
       fore.rotation.x = -0.38 - moving * 0.52
       fore.rotation.z = 0
-      arm.rotation.z += s * 0.72 * guard
+      arm.rotation.z += s * (0.72 * guard + 0.55 * cushion)
       arm.rotation.x += 0.6 * guard
       fore.rotation.x -= 0.52 * guard
+      if (p.volley) {
+        arm.rotation.x -= p.volley * 1.73
+        fore.rotation.x -= p.volley * 0.26
+        body.position.y += 0.038 * p.volley
+      }
       if (tap) {
         arm.rotation.x = -1.17
         arm.rotation.z = -s * 0.35
         fore.rotation.x = -0.65
         fore.rotation.z = -s * (0.38 + 0.34 * Math.sin(((cue - tick) * pi) / 12))
       }
+      // Relaxed stance for the dressing room and the team photo.
+      if (p.portrait && !p.follow) {
+        const shift = Math.sin(tick * 0.031 + id)
+        const handOnHip = s === (id === 2 || (id === 0 && p.lineup) ? 1 : -1)
+        thigh.rotation.z = s * (s === -1 ? 0.16 : 0.068)
+        foot.rotation.y = s * 0.17
+        foot.rotation.z = -thigh.rotation.z
+        arm.rotation.x = handOnHip ? 0.27 : 0.08 + 0.04 * shift
+        arm.rotation.z = s * (handOnHip ? 0.68 : 0.12)
+        fore.rotation.x = handOnHip ? -0.57 : -0.27
+        fore.rotation.z = handOnHip ? -s * 1.55 : 0
+        body.rotation.z = 0.023 * shift
+        head.rotation.z = 0.05 * Math.sin(tick * 0.024 + id)
+      } else {
+        foot.rotation.y = foot.rotation.z = 0
+      }
+      if (p.tending) {
+        // The shopkeeper looks up as the customer arrives and reaches back to
+        // the counter between visits. The hands stay above the produce.
+        const reach = (1 - p.attention) * (0.5 + 0.5 * Math.sin(tick * 0.035 + id + j * 0.84))
+        body.rotation.x = 0.08 + 0.134 * reach
+        head.rotation.x = 0.28 * reach - 0.105 * p.attention
+        arm.rotation.x = -0.24 - 0.32 * reach
+        arm.rotation.z = s * (0.12 + 0.24 * reach)
+        fore.rotation.x = -0.94 - 0.31 * reach
+        fore.rotation.z = -s * 0.13
+      }
+      if (p.fishing) {
+        arm.rotation.x = -0.48
+        arm.rotation.z = -s * 0.35
+        fore.rotation.x = -1.1
+        fore.rotation.z = -s * 0.27
+      }
     }
-    pose(
-      p.motion,
-      tick,
-      body,
-      head,
-      arms,
-      legs,
-      p.motion?.axes ? new T.Vector3(ball.x, ball.y + 0.052, ball.z) : null,
-    )
+    const m = p.motion
+    if (preparing && tick > p.kick.at - 4 && dist(p, ball) < 0.9 && ball.y < 0.52) {
+      const local = obj.worldToLocal(new T.Vector3(ball.x, ball.y + ballLift, ball.z))
+      groundStrike(body, legs[kickingSide === 1 ? 1 : 0], local, tick - p.kick.at)
+    } else if (point && elapsed < 4) {
+      const local = new T.Vector3(
+        point.x * facing.z - point.z * facing.x,
+        point.y + ballLift,
+        point.x * facing.x + point.z * facing.z,
+      )
+      groundStrike(body, legs[sign === 1 ? 1 : 0], local, elapsed)
+    }
+    const target = m?.contact
+      ? new T.Vector3(p.x + m.contact.x, m.contact.y + ballLift, p.z + m.contact.z)
+      : m && (m.axes || tick < m.at)
+        ? new T.Vector3(ball.x, ball.y + ballLift, ball.z)
+        : null
+    pose(m, tick, body, head, arms, legs, target)
+    if (p.walking) {
+      const lift = p.gesture ? Math.sin(Math.PI * p.progress) : 0
+      const sip = ['table', 'water'].includes(p.gesture)
+      const tap = p.gesture === 'ball'
+      // During stance the ankle travels back by exactly the distance covered.
+      // Solve hip and knee from the same phase, so the sole stays on the floor.
+      const reach = (Math.asin(Math.sin(p.step)) / gait) * moving
+      body.position.y = 0.104 + Math.sqrt(0.651 ** 2 - reach ** 2)
+      body.rotation.y = 0
+      body.rotation.x = 0.012 + moving * 0.098 + (sip ? 0.06 : tap ? 0.13 : 0.32) * lift
+      head.rotation.x = (profile?.street ? -0.143 : -0.02) - moving * 0.04 + (sip ? -0.29 : 0.24) * lift
+      for (let j = 0; j < 2; j++) {
+        const side = j ? 1 : -1,
+          { arm, fore } = arms[j],
+          { thigh, calf, foot } = legs[j]
+        const stride = side * swing
+        const swingFoot = side * Math.cos(p.step) < 0
+        const height = swingFoot ? 0.135 * moving * Math.cos(p.step) ** 2 : 0
+        const ahead = -side * (swingFoot ? (Math.sin(reach * gait) * pi) / (2 * gait) : reach)
+        const drop = body.position.y - 0.104 - height
+        const a = -calf.position.y,
+          b = -foot.position.y,
+          r = Math.hypot(ahead, drop)
+        const angle = Math.acos(clamp((a * a + r * r - b * b) / (2 * a * r), -1, 1))
+        thigh.rotation.x = -Math.atan2(ahead, drop) - angle - body.rotation.x
+        calf.rotation.x = Math.acos(clamp((r * r - a * a - b * b) / (2 * a * b), -1, 1))
+        foot.rotation.x = -body.rotation.x - thigh.rotation.x - calf.rotation.x + height * 2.1
+        arm.rotation.x = -stride * 0.47 + 0.085
+        arm.rotation.z = side * (0.105 + moving * 0.058)
+        fore.rotation.x = -0.22 - moving * 0.36
+        if (tap && j) thigh.rotation.x -= 0.85 * lift
+        else if (!tap && j) {
+          arm.rotation.x -= lift * (sip ? 1.18 : 1.36)
+          fore.rotation.x -= lift * (sip ? 2.32 : 0.7)
+          fore.rotation.z -= lift * 0.69
+        }
+      }
+      if (tap && p.touchDistance !== undefined) {
+        groundStrike(body, legs[1], new T.Vector3(0, 0.178, p.touchDistance), (p.progress - 0.32) * 19)
+      }
+      if (sip) return arms[1].fore.localToWorld(new T.Vector3(0, -0.284, 0.027))
+    }
+    if (p.juggle?.active) {
+      const j = p.juggle
+      const kind = j.pending?.kind ?? j.last
+      const t = j.pending ? Math.max(0, 1 - j.pending.delay / 0.22) : j.poseTime / 0.264
+      if (kind === 'head') {
+        head.rotation.x -= 0.32 * t
+        body.position.y += 0.054 * t
+      } else {
+        const leg = legs[1],
+          knee = kind === 'knee'
+        leg.thigh.rotation.x -= t * (knee ? 1.25 : 0.76)
+        leg.thigh.rotation.z -= t * 0.178
+        leg.calf.rotation.x += t * (knee ? 1.07 : 0.12)
+        leg.foot.rotation.x += t * 0.358
+        arms[0].arm.rotation.z -= t * 0.464
+        body.rotation.x -= t * 0.13
+        head.rotation.x += 0.28 * t
+      }
+    }
+    if (p.sit) {
+      const t = p.sit
+      body.position.y = T.MathUtils.lerp(body.position.y, 0.586, t)
+      body.rotation.x = 0.15 * t
+      head.rotation.x = -0.08 * t
+      for (let j = 0; j < 2; j++) {
+        const { thigh, calf, foot } = legs[j],
+          { arm, fore } = arms[j]
+        const side = j === 0 ? -1 : 1
+        thigh.rotation.set(-1.44 * t, side * 0.19 * t, 0)
+        calf.rotation.x = 1.43 * t
+        foot.rotation.x = -0.14 * t
+        arm.rotation.set(-0.22 * t, 0, side * 0.2)
+        fore.rotation.set(-1.19 * t, 0, -side * 0.3 * t)
+      }
+    }
+    if (p.streetKick) {
+      const k = p.streetKick
+      const { thigh, calf, foot } = legs[1]
+      body.rotation.x += 0.115 * k
+      thigh.rotation.x -= 0.82 * k
+      calf.rotation.x += 0.22 * k
+      foot.rotation.x += 0.24 * k
+      arms[0].arm.rotation.z -= 0.39 * k
+    }
+    if (p.fishing) {
+      const hand = ({ fore }) => fore.localToWorld(new T.Vector3(0, -0.248, 0))
+      return hand(arms[0]).lerp(hand(arms[1]), 0.5)
+    }
   }
+  return { obj, body, head, legs, update }
+}
+function athlete(scene, id, profile = null) {
+  const { obj, body, update } = createAthlete(scene, id, profile)
+  const disk = shadow(obj, 1.08)
+  const number = new T.Mesh(
+    new T.PlaneGeometry(profile ? 0.285 : 0.22, profile ? 0.29 : 0.24, 16, 1),
+    new T.MeshBasicMaterial({
+      map: texture(256, 256, (c) => {
+        c.fillStyle = '#fff5d7'
+        c.textAlign = 'center'
+        if (profile) {
+          c.font = '900 42px Arial'
+          c.fillText(shirtPrint(profile.shirt), 128, 47, 244)
+        }
+        c.font = profile ? '900 174px Arial' : '900 204px Arial'
+        c.fillText(profile?.number ?? [10, 8, 7, 1, 4, 9][id], 128, profile ? 213 : 204)
+      }),
+      transparent: true,
+    }),
+  )
+  const positions = number.geometry.getAttribute('position')
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i),
+      y = positions.getY(i)
+    const width = 0.205 + 0.12 * y
+    positions.setZ(i, 0.15 * (Math.sqrt(1 - (x / width) ** 2) - 1))
+  }
+  number.rotation.y = pi
+  number.scale.set(0.769, 1, 0.735)
+  number.position.set(0, 0.323, -0.114)
+  number.visible = !profile?.casual
+  body.add(number)
+  update.dispose = () => {
+    obj.removeFromParent()
+    body.traverse((o) => {
+      if (o.isMesh && o !== number) o.geometry.dispose()
+    })
+    for (const mesh of [number, disk]) {
+      mesh.material.map.dispose()
+      mesh.material.dispose()
+      mesh.geometry.dispose()
+    }
+  }
+  return update
+}
+// Truncate an icosahedron into twelve black pentagons and twenty ivory hexagons.
+// Subdivide on the sphere so even at close range each panel follows the leather.
+function ballGeometry() {
+  const base = new T.IcosahedronGeometry(1, 0)
+  const vertices = base.attributes.position
+  const corners = new Map(),
+    faces = []
+  const cut = (a, b) =>
+    a
+      .clone()
+      .lerp(b, 1 / 3)
+      .normalize()
+  for (let i = 0; i < vertices.count; i += 3) {
+    const tri = [0, 1, 2].map((j) => new T.Vector3().fromBufferAttribute(vertices, i + j))
+    const ring = []
+    for (let j = 0; j < 3; j++) {
+      const a = tri[j],
+        b = tri[(j + 1) % 3],
+        key = a.toArray().join()
+      if (!corners.has(key)) corners.set(key, { center: a, ring: [], black: true })
+      corners.get(key).ring.push(cut(a, b))
+      ring.push(cut(a, b), cut(b, a))
+    }
+    faces.push({ ring, center: tri[0].clone().add(tri[1]).add(tri[2]).normalize() })
+  }
+  base.dispose()
+  const pos = [],
+    colors = [],
+    normals = []
+  const ink = new T.Color('#102236'),
+    leather = new T.Color('#fff8e5'),
+    seam = new T.Color('#806958')
+  function triangle(a, b, c, color, depth) {
+    if (depth) {
+      const mid = (p, q) => p.clone().add(q).normalize()
+      const ab = mid(a, b),
+        bc = mid(b, c),
+        ac = mid(a, c)
+      triangle(a, ab, ac, color, depth - 1)
+      triangle(ab, b, bc, color, depth - 1)
+      triangle(ac, bc, c, color, depth - 1)
+      triangle(ab, bc, ac, color, depth - 1)
+    } else
+      for (const p of [a, b, c]) {
+        normals.push(...p.toArray())
+        pos.push(p.x * ballRadius, p.y * ballRadius, p.z * ballRadius)
+        colors.push(...color.toArray())
+      }
+  }
+  for (const { center, ring, black } of [...faces, ...corners.values()]) {
+    const x = ring[0].clone().sub(center).normalize()
+    const y = center.clone().cross(x)
+    const bearing = (p) => Math.atan2(p.dot(y), p.clone().sub(center).dot(x))
+    ring.sort((a, b) => bearing(a) - bearing(b))
+    const inner = ring.map((p) => p.clone().lerp(center, 0.023).normalize())
+    ring.forEach((p, i) => {
+      const j = (i + 1) % ring.length
+      triangle(center, inner[i], inner[j], black ? ink : leather, 2)
+      triangle(p, ring[j], inner[i], seam, 1)
+      triangle(inner[i], ring[j], inner[j], seam, 1)
+    })
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  return g
+}
+let panels
+function football(scene) {
+  panels ??= ballGeometry()
+  const ball = joint(scene)
+  const leather = new T.Mesh(panels, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.71 }))
+  leather.castShadow = true
+  ball.add(leather)
+  return { ball, leather }
 }
 export function createView(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
-    alpha: false,
+    alpha: true,
     powerPreference: 'high-performance',
   })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(33, 1, 0.2, 150)
-  scene.background = new T.Color('#ffebc4')
+  scene.background = new T.Color('#5fa6de')
   scene.fog = new T.FogExp2('#ffecc9', 0.0074)
-  const sun = new T.DirectionalLight('#ffecce', 2.14)
-  sun.position.set(-14, 18, -9)
+  const sun = new T.DirectionalLight('#ffe1b7', 2.55)
+  sun.position.set(-15, 15, -8)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -21, right: 21, bottom: -19, top: 19, near: 0.1, far: 62 })
   sun.shadow.normalBias = 0.021
   sun.shadow.bias = -0.00025
-  scene.add(new T.HemisphereLight('#fffaff', '#ffdbbd', 1.77), sun)
-  coast(scene)
+  scene.add(new T.HemisphereLight('#e0edff', '#ffccad', 1.69), sun)
+  const breeze = coast(scene)
+  const dust = runningDust(scene)
   const players = Array.from({ length: 6 }, (_, i) => athlete(scene, i))
-  const ball = joint(scene),
-    leather = joint(ball)
-  part(leather, '#fffefa', 0, 0, 0, 0.169, 0.169, 0.169, new T.IcosahedronGeometry(1, 2))
-  const geo = new T.IcosahedronGeometry(1, 0)
-  const seen = new Set()
-  for (let i = 0; i < geo.attributes.position.count; i++) {
-    const n = new T.Vector3().fromBufferAttribute(geo.attributes.position, i)
-    if (seen.has(n.toArray().join())) continue
-    seen.add(n.toArray().join())
-    const patch = part(leather, '#132434', 0, 0, 0, 1, 1, 1, new T.CircleGeometry(0.064, 5))
-    patch.position.copy(n).multiplyScalar(0.165)
-    patch.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n)
-  }
+  let roster = null,
+    village = null,
+    scenes = null
+  const { ball, leather } = football(scene)
   const under = joint(scene)
   shadow(under, 0.69)
   function ring(radius, w, color) {
@@ -335,12 +514,33 @@ export function createView(canvas) {
     cz = 0,
     zoomFit = 1,
     prev = null
-  return (m, opt, frame, ready, demo = false) => {
+  return (m, opt, frame, ready, demo = false, lesson = null) => {
     if (
       Math.abs(canvas.width - innerWidth * renderer.getPixelRatio()) >= 1 ||
       Math.abs(canvas.height - innerHeight * renderer.getPixelRatio()) >= 1
     )
       resize()
+    if (ready) {
+      cx = cz = 0
+      zoomFit = 1
+      prev = null
+      return
+    }
+    if (opt.story) {
+      if (opt.story.life) {
+        village ??= createVillage(renderer, athlete, football)
+        village(opt.story)
+        return
+      }
+      scenes ??= createScenes(renderer, athlete, football)
+      scenes(opt.story)
+      return
+    }
+    if (roster !== opt.profile) {
+      roster = opt.profile
+      players[0].dispose()
+      players[0] = athlete(scene, 0, roster)
+    }
     const ps = frame?.players || m.players,
       b = frame?.ball || m.ball,
       me = ps[0],
@@ -348,20 +548,27 @@ export function createView(canvas) {
     const portrait = a < 1
     camera.fov = portrait ? 51 : Math.max(30, Math.min(46, (33 * 1.74) / a))
     camera.updateProjectionMatrix()
-    const follow = ready || (opt.wide && !portrait) ? 0 : 1
-    const hint = !ready && !frame && opt.guide ? m.preview(opt.direction || v(), opt.assist) : null
+    const follow = opt.wide && !portrait ? 0 : 1
+    const decision = lesson && frame?.tick === lesson.tick
+    const option = decision && ps[lesson.mate]
+    const rival = decision && ps[lesson.rival]
+    const hint = option
+      ? { point: option, mate: option, kind: 'pass' }
+      : !frame && opt.guide
+        ? m.preview(opt.direction || v(), opt.assist)
+        : null
     const x = follow * clamp(0.58 * me.x + 0.42 * b.x, portrait ? -8 : -4, portrait ? 8 : 4)
     const z = follow * clamp((me.z + b.z) * 0.39, -3.6, 3.6)
-    const f = ready ? 1 : opt.reduced ? 0.042 : 0.093
+    const f = opt.reduced ? 0.042 : 0.093
     cx += (x - cx) * f
     cz += (z - cz) * f
     const minWidth = Math.abs(me.x - b.x) + 5
     const zoom = Math.max(
-      opt.wide ? 1.32 : ready ? 1.12 : 1.085,
+      opt.wide ? 1.32 : 1.085,
       portrait ? minWidth / (21 * a) : minWidth / (24 * Math.min(1, a / 1.4)),
     )
-    camera.position.set(cx, 13.55 * zoom, 23.2 * zoom + cz)
-    camera.lookAt(cx, 0, cz - (ready ? 1.96 : 0.5))
+    camera.position.set(cx, 11.65 * zoom, 24.18 * zoom + cz)
+    camera.lookAt(cx, 0, cz - 0.5)
     camera.updateMatrixWorld()
     // Fit the controlled player, ball and nearest teammate in the playable area.
     if (demo) {
@@ -376,11 +583,12 @@ export function createView(canvas) {
       )
       camera.lookAt(me.x, 0.87, me.z)
       camera.updateMatrixWorld()
-    } else if (!ready) {
+    } else {
       const cushion = ps
         .slice(1, 3)
         .sort((p, q) => Math.hypot(me.x - p.x, me.z - p.z) - Math.hypot(me.x - q.x, me.z - q.z))[0]
       const fit = [me, b, hint?.mate || cushion]
+      if (rival) fit.push(rival)
       if (hint?.kind === 'shoot') fit.push(hint.point)
       let factor = 1
       for (const p of fit) {
@@ -403,7 +611,7 @@ export function createView(canvas) {
       const pose = kick?.direct ? { ...p, kick, foot: { x: b.x - p.x, z: b.z - p.z } } : p
       players[i](pose, frame?.tick ?? m.tick, frame ? 0 : m.cue, b)
     })
-    ball.position.set(b.x, b.y + 0.052, b.z)
+    ball.position.set(b.x, b.y + ballLift, b.z)
     under.position.set(b.x, 0, b.z)
     if (prev && Math.hypot(prev.x - b.x, prev.z - b.z) < 1) {
       leather.rotateOnWorldAxis(new T.Vector3(0, 0, 1), (prev.x - b.x) * 6)
@@ -416,7 +624,7 @@ export function createView(canvas) {
     }
     for (let j = trail.length - 1; j >= 0; j--) {
       const t = trail[j]
-      t.visible = opt.trail && !ready && !frame && !m.freeze && Math.hypot(b.v.x, b.v.z) > 4
+      t.visible = opt.trail && !frame && !m.freeze && Math.hypot(b.v.x, b.v.z) > 4
       if (j) t.position.copy(trail[j - 1].position)
       else t.position.set(b.x, 0.03, b.z)
     }
@@ -424,19 +632,19 @@ export function createView(canvas) {
     target.visible = !!to
     if (to) target.position.set(to.x, 0.024, to.z)
     guideLine(direct ? me : b, hint)
-    const owner = frame?.owner ?? m.owner
+    const owner = rival ? lesson.rival : (frame?.owner ?? m.owner)
     const carrier = ps[owner]
     const side = (frame?.half ?? m.half) === 1 ? 1 : -1
     gates.forEach((g) => g.material.color.setHex(g.position.x * side > 0 ? 0xffcf47 : 0x007e80))
     footRing.position.set(b.x, 0.026, b.z)
     footRing.visible = !demo
-    holderRing.visible = !!carrier && owner !== 0 && !ready && !demo
+    holderRing.visible = !!carrier && owner !== 0 && !demo
     if (holderRing.visible) {
       holderRing.position.set(carrier.x, 0.025, carrier.z)
       holderRing.material.color.setHex(owner < 3 ? 0x00ecd3 : 0xff5230)
     }
     const cue = !frame && m.cue > m.tick
-    if (to) tags[3].textContent = to.name
+    if (to) tags[3].textContent = option ? m.players[lesson.mate].name : to.name
     if (carrier) {
       tags[4].textContent = m.players[owner].name
       tags[4].classList.toggle('rival', owner > 2)
@@ -458,12 +666,9 @@ export function createView(canvas) {
     label(0, me, me.motion?.kind === 'header' ? 2.55 : 2.02, true)
     label(1, ps[1], 2.12, cue && dist(me, ps[1]) > 1.7)
     tags[2].textContent = m.crossCall > m.tick ? (m.lowCross ? 'Alçak orta!' : 'Orta!') : 'Buraya!'
-    label(
-      2,
-      me,
-      2.65,
-      !frame && !m.airborne && !m.incoming && m.players[0].call > m.tick && m.owner !== 0,
-    )
+    label(2, me, 2.65, !frame && !m.airborne && !m.incoming && m.players[0].call > m.tick && m.owner !== 0)
+    breeze(opt.reduced ? 0 : (frame?.tick ?? m.tick))
+    dust(camera, ps, opt.reduced)
     renderer.render(scene, camera)
   }
 }

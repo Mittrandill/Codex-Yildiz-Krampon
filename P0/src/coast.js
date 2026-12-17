@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { GOAL as GOAL_WIDTH } from './match'
+import { GOAL as GOAL_WIDTH } from './match.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 let seed = 25
@@ -55,44 +55,50 @@ function chalk(c) {
   }
   c.restore()
 }
+// The embedded file also runs off disk. Decode once before uploading each texture.
+export function artwork(id, draw) {
+  const img = document.getElementById('art-' + id)
+  const result = new T.Texture()
+  result.colorSpace = T.SRGBColorSpace
+  result.anisotropy = 8
+  const upload = () => {
+    result.image = draw ? draw(img) : img
+    result.needsUpdate = true
+  }
+  if (img.complete && img.naturalWidth) upload()
+  else img.addEventListener('load', upload, { once: true })
+  return result
+}
 function dust() {
-  return texture(2800, 2000, (c, w, h) => {
-    c.fillStyle = '#da995e'
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 2400; i++) {
-      const x = r(0, w),
-        y = r(0, h),
-        sz = r(12, 175)
-      let g = c.createRadialGradient(x, y, 0, x, y, sz)
-      g.addColorStop(0, pick(['#ffd78d40', '#a7532324', '#edb87654', '#ffd08b30']))
-      g.addColorStop(1, '#cf904c00')
-      c.fillStyle = g
-      c.fillRect(x - sz, y - sz, sz * 2, sz * 2)
-    }
-    for (let i = 0; i < 3600; i++) {
-      const x = r(0, w),
-        y = r(0, h)
-      c.strokeStyle = pick(['#ffe9a525', '#99532922'])
-      c.lineWidth = r(0.7, 3)
-      c.beginPath()
-      c.moveTo(x, y)
-      c.lineTo(x + r(-36, 36), y + r(-17, 17))
-      c.stroke()
+  return artwork('earth', (img) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 2800
+    canvas.height = 2000
+    const c = canvas.getContext('2d')
+    c.drawImage(img, 0, 0, 2800, 2000)
+    // Sunlight through the trees falls just inside the boundary stones.
+    for (const [x, y, radius] of [
+      [160, 80, 640],
+      [2650, 160, 510],
+      [40, 1780, 630],
+      [2780, 1950, 490],
+    ]) {
+      const shade = c.createRadialGradient(x, y, 0, x, y, radius)
+      shade.addColorStop(0, '#2c294595')
+      shade.addColorStop(0.6, '#38223538')
+      shade.addColorStop(1, '#67343400')
+      c.fillStyle = shade
+      c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
     }
     chalk(c)
-    for (let i = 0; i < 195000; i++) {
-      const x = r(0, w),
-        y = r(0, h),
-        sz = r(0.6, 3.8)
-      c.fillStyle = pick(['#94572338', '#bd713938', '#ffecba4a'])
-      c.fillRect(x, y, sz, sz * 0.67)
+    // Local seed keeps the chalk wear independent of image decode timing.
+    let wear = 81
+    const noise = () => (wear = (Math.imul(wear, 1664525) + 1013904223) >>> 0) / 4294967296
+    for (let j = 0; j < 38000; j++) {
+      c.fillStyle = j % 2 ? '#96572a44' : '#ffeabe59'
+      c.fillRect(noise() * 2800, noise() * 2000, 1 + noise() * 4, 1 + noise() * 2)
     }
-    for (let i = 0; i < 600; i++) {
-      let x = r(50, w - 50),
-        y = r(20, h - 20)
-      c.fillStyle = '#9f572325'
-      for (let j = 0; j < 6; j++) c.fillRect(x + r(-12, 12), y + r(-9, 9), r(2, 6), r(1, 4))
-    }
+    return canvas
   })
 }
 export function coast(scene) {
@@ -104,10 +110,7 @@ export function coast(scene) {
   ground.rotation.x = -pi / 2
   ground.receiveShadow = true
   scene.add(ground)
-  const shapes = [],
-    sea = [],
-    far = []
-  let group = shapes
+  const shapes = []
   const cube = new T.BoxGeometry(),
     rock = new T.DodecahedronGeometry(1, 0),
     bush = new T.IcosahedronGeometry(1, 0)
@@ -123,7 +126,7 @@ export function coast(scene) {
       a = new Float32Array(geo.attributes.position.count * 3)
     for (let j = 0; j < a.length; j += 3) rgb.toArray(a, j)
     geo.setAttribute('color', new T.BufferAttribute(a, 3))
-    group.push(geo)
+    shapes.push(geo)
   }
   const box = (...args) => put(cube, ...args)
   const lump = (...args) => put(rock, ...args)
@@ -141,14 +144,35 @@ export function coast(scene) {
   const plaster = ['#fff1cb', '#fff7e3', '#f8d8ad', '#ffeddb'],
     blue = ['#126f9a', '#1b90a9', '#318888', '#315587']
   const woods = ['#8a4e2d', '#af6837', '#955832']
-  const green = ['#608138', '#789939', '#45804b', '#91a743']
+  const green = ['#27564b', '#748737', '#305541', '#96a637']
   const tiles = ['#c85831', '#df7642', '#c45130', '#b1442e']
-  const leaf = (x, y, z, s) =>
-    put(bush, pick(green), x, y, z, s, s * r(0.62, 1.05), s * 0.82, 0, r(0, 4))
+  const leaf = (x, y, z, s) => put(bush, pick(green), x, y, z, s, s * r(0.62, 1.05), s * 0.82, 0, r(0, 4))
   function tree(x, z, s = 1) {
     cyl('#845438', x, 1.05 * s, z, 0.11 * s, 0.21 * s, 2.1 * s)
-    for (let j = 0; j < 12; j++)
-      leaf(x + r(-1.13, 1.13) * s, r(2, 3.4) * s, z + r(-0.76, 0.76) * s, r(0.6, 1.2) * s)
+    for (let j = 0; j < 12; j++) {
+      const xx = x + r(-1.13, 1.13) * s,
+        yy = r(2, 3.4) * s,
+        zz = z + r(-0.76, 0.76) * s
+      const size = r(0.54, 1.06) * s
+      leaf(xx, yy, zz, size)
+      if (j % 3 === 0) pole('#66422b', [x, 1.4 * s, z], [xx, yy, zz], 0.09 * s)
+      for (let k = 0; k < 5; k++) {
+        const phase = k * 2.4
+        const d = size * r(0.2, 0.44)
+        put(
+          bush,
+          pick(['#a1a741', '#7e9a39', '#527835', '#c0b946']),
+          xx + 0.54 * size * Math.cos(phase),
+          yy + 0.63 * size,
+          zz + 0.49 * size * Math.sin(phase),
+          d,
+          d * 0.57,
+          d * 0.79,
+          0,
+          phase,
+        )
+      }
+    }
   }
   function cypress(x, z, h) {
     cyl('#794928', x, h * 0.2, z, 0.08, 0.15, h * 0.4)
@@ -158,7 +182,7 @@ export function coast(scene) {
   function flowers(x, y, z, n = 28) {
     for (let j = 0; j < n; j++) {
       const t = r(-1, 1),
-        s = r(0.1, 0.32)
+        s = r(0.06, 0.21)
       put(
         bush,
         pick(['#c92464', '#fe6593', '#bd265b', '#e43177', '#586b27']),
@@ -199,23 +223,14 @@ export function coast(scene) {
     for (const s of [-1, 1]) {
       box(terra, x, h + 0.32, z + s * d * 0.25, w + 0.45, 0.22, d * 0.56, s * 0.32)
       for (let j = 0; j < w * 4; j++)
-        box(
-          pick(tiles),
-          x - w / 2 + j * 0.25,
-          h + 0.44,
-          z + s * d * 0.25,
-          0.08,
-          0.08,
-          d * 0.56,
-          s * 0.32,
-        )
+        box(pick(tiles), x - w / 2 + j * 0.25, h + 0.44, z + s * d * 0.25, 0.08, 0.08, d * 0.56, s * 0.32)
     }
     box('#a34326', x, h + 0.8, z, w + 0.52, 0.19, 0.25)
     box('#ffedcc', x + w * 0.26, h + 0.86, z - 0.5, 0.54, 1.35, 0.54)
     box(terra, x + w * 0.26, h + 1.55, z - 0.5, 0.68, 0.18, 0.68)
     flowers(x - w * 0.3, h - 1.92, f + 0.28)
   }
-  box('#9b9a4b', 0, -0.45, 5, 56, 0.84, 40)
+  box('#92883c', 0, -0.46, 6, 56, 0.84, 34)
   for (let i = -16; i <= 16; i++) {
     box(pick(['#dbc59d', '#edcca6', '#efdeb6']), i, 0.11, 11, 0.99, 0.57, 0.59)
     box('#ffefcf', i, 0.45, 11, 1.01, 0.12, 0.65)
@@ -250,9 +265,9 @@ export function coast(scene) {
       x,
       -0.07,
       z,
-      r(0.15, 0.7),
-      r(0.08, 0.21),
-      r(0.1, 0.6),
+      r(0.07, 0.39),
+      r(0.06, 0.13),
+      r(0.08, 0.31),
     )
   }
   for (const s of [-1, 1]) {
@@ -291,15 +306,15 @@ export function coast(scene) {
   box('#29525b', 5.2, 0.22, -8.9, 0.79, 0.38, 0.44)
   box('#fff2d2', 5.2, 0.43, -8.9, 0.82, 0.08, 0.48)
   for (const s of [-1, 1]) {
-    house(16 * s, -13.5, 5.2, 4.7, 5)
-    house(10.9 * s, -17.1, 4.7, 3.5, 4)
-    house(22 * s, -16, 5, 5.7, 5)
-    tree(13 * s, -11.3, 0.9)
-    cypress(8 * s, -14, 3.9)
-    cypress(8.9 * s, -14.4, 3)
-    flowers(9.7 * s, 0.8, -10.2, 38)
-    for (let j = 0; j < 5; j++) lump('#c1a37b', s * (11 + j * 1.4), -1.9, -18, r(2, 4), 2.4, 4)
+    house(18 * s, -11.8, 5.2, 4.7, 4)
+    tree(14.4 * s, -10.7, 1.07)
+    cypress(12 * s, -11.5, 3.85)
+    cypress(12.9 * s, -11.7, 3)
+    for (const x of [8.9, 10.1, 11.6, 13.8]) flowers(x * s, 0.66, -10.13, 31)
   }
+  const cords = [],
+    pennants = [],
+    colours = []
   function flags(x1, x2, y1, y2, z) {
     const at = (t) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(t * pi) * 0.66, z]
     for (let i = 0; i < 17; i++) {
@@ -307,99 +322,117 @@ export function coast(scene) {
         b = at((i + 1) / 17),
         mid = at((i + 0.5) / 17)
       pole('#644d38', a, b, 0.018)
-      let g = new T.BufferGeometry()
-      g.setAttribute(
-        'position',
-        new T.Float32BufferAttribute([...a, ...b, mid[0] + 0.14, mid[1] - 0.43, mid[2] + 0.09], 3),
-      )
-      g.computeVertexNormals()
-      put(g, pick(['#fbbe3b', '#ef6744', '#f8f0d6', '#2895ad']), 0, 0, 0, 1, 1, 1)
+      cords.push(mid)
+      pennants.push(...a, ...b, mid[0], mid[1] - 0.46, mid[2])
+      const colour = new T.Color(pick(['#fbbe3b', '#ef6744', '#f8f0d6', '#2895ad'])).toArray()
+      colours.push(...colour, ...colour, ...colour)
     }
   }
   for (const s of [-1, 1]) {
     cyl('#745942', 3.8 * s, 1.68, -10.3, 0.046, 0.072, 3.36)
     flags(15 * s, 3.8 * s, 5.4, 3.34, -10.3)
   }
-  group = far
-  for (let n = 0; n < 20; n++)
-    lump(pick(['#739994', '#658c79', '#659794']), r(-56, 56), -5, -58, r(6, 16), r(4, 11), r(5, 11))
-  const islandStart = far.length
-  for (let j = 0; j < 17; j++)
-    lump(
-      pick(['#858066', '#9d956e', '#577953']),
-      5 + r(-3.5, 3.5),
-      -1.6,
-      r(-32, -28),
-      r(1, 3.3),
-      r(0.8, 2.4),
-      r(1.5, 3),
-    )
-  for (let j = 0; j < 4; j++)
-    cyl(j % 2 ? '#d75032' : '#fff1d5', 5, 0.64 + 1.12 * j, -30, 0.92 - j * 0.09, 1.01 - j * 0.09, 1.14)
-  cyl('#234758', 5, 4.6, -30, 0.98, 0.98, 0.2)
-  cyl('#ffd383', 5, 5.14, -30, 0.55, 0.55, 1)
-  cyl('#a02f1a', 5, 5.93, -30, 0.04, 0.83, 0.65)
-  for (const s of [-1, 1]) box('#133e50', 5 + s * 0.4, 5.13, -29.7, 0.07, 1, 0.07)
-  for (const geo of far.slice(islandStart))
-    geo.translate(-5, 0, 30).scale(0.66, 0.62, 0.65).translate(7.2, -0.35, -24.5)
-  for (let j = 0; j < 4; j++) {
-    const x = [-2, -12, 2, 11][j],
-      z = [-22, -31, -20, -23][j]
-    box('#ecdfbc', x, -1.07, z, 1.75, 0.32, 0.62)
-    box('#25768c', x, -1.2, z, 1.72, 0.13, 0.64)
-    cyl('#715644', x, 0.32, z, 0.03, 0.04, 2.9)
-    put(
-      new T.ConeGeometry(0.67, 2.38, 3),
-      j === 2 ? '#ffa960' : '#fff3d1',
-      x - 0.32,
-      0.37,
-      z,
-      1,
-      1,
-      0.12,
-      0,
-      0,
-      -0.23,
-    )
+  const cloth = new T.BufferGeometry()
+  const tips = new T.Float32BufferAttribute(pennants, 3).setUsage(T.DynamicDrawUsage)
+  cloth.setAttribute('position', tips)
+  cloth.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  scene.add(new T.Mesh(cloth, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
+  // The bay stands behind the field wall in world space. Nearer geometry
+  // (flowers, bunting and the benches) moves past it as the camera follows play.
+  const sky = artwork('bay', (img) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const haze = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.175)
+    haze.addColorStop(0, '#5fa6de')
+    haze.addColorStop(1, '#5fa6de00')
+    ctx.fillStyle = haze
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas
+  })
+  sky.wrapS = T.MirroredRepeatWrapping
+  sky.repeat.x = 5
+  const bay = new T.Mesh(new T.PlaneGeometry(210, 14.4), new T.MeshBasicMaterial({ map: sky, fog: false }))
+  bay.position.set(0, 1.5, -13.4)
+  scene.add(bay)
+  const mesh = new T.Mesh(
+    mergeGeometries(shapes),
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
+  )
+  mesh.castShadow = mesh.receiveShadow = true
+  scene.add(mesh)
+  for (const g of shapes) g.dispose()
+  let last
+  return (tick) => {
+    if (last === tick) return
+    last = tick
+    const time = tick / 60
+    cords.forEach(([x, y, z], i) => {
+      const sway = 0.34 + 0.24 * Math.sin(3 * time - 0.64 * x) + 0.09 * Math.sin(7 * time - 2 * x)
+      tips.setXYZ(
+        i * 3 + 2,
+        x + 0.46 * Math.sin(sway),
+        y - 0.46 * Math.cos(sway),
+        z + 0.06 * Math.cos(i - 4 * time),
+      )
+    })
+    tips.needsUpdate = true
   }
-  for (let i = 0; i < 100; i++) {
-    const x = r(-14, 14)
-    lump(
-      pick(['#dfbe8b', '#c4936c', '#ac7755']),
-      x,
-      -0.62,
-      r(-14.6, -13.8),
-      r(0.34, 0.92),
-      r(0.35, 0.7),
-      r(0.48, 0.92),
-    )
-  }
-  group = sea
-  box('#279ca7', 0, -1.46, -38, 160, 0.3, 70)
-  for (let n = 0; n < 1100; n++) {
-    const z = r(-50, -10)
-    box(
-      pick(['#66d5cb', '#4fc0bc', '#31afb7', '#d6f2d7', '#3bb4ba']),
-      r(-35, 35),
-      -1.3,
-      z,
-      r(0.12, 1.5),
-      0.01,
-      r(0.03, 0.15),
-    )
-  }
-  for (const [geos, shadow] of [
-    [shapes, true],
-    [far, false],
-    [sea, false],
-  ]) {
-    const geo = mergeGeometries(geos)
-    const mesh = new T.Mesh(
-      geo,
-      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
-    )
-    mesh.castShadow = mesh.receiveShadow = shadow
-    scene.add(mesh)
-    for (const g of geos) g.dispose()
+}
+
+// The stride phase comes from the current frame, including during a replay.
+// At each planted foot small clouds rise, spread and settle on the packed dirt.
+export function runningDust(scene) {
+  const map = texture(48, 48, (c) => {
+    const g = c.createRadialGradient(24, 24, 2, 24, 24, 24)
+    g.addColorStop(0, '#ffeda8a3')
+    g.addColorStop(0.55, '#ffdb933e')
+    g.addColorStop(1, '#ffdb9300')
+    c.fillStyle = g
+    c.fillRect(0, 0, 48, 48)
+  })
+  const cloud = new T.InstancedMesh(
+    new T.PlaneGeometry(),
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+    }),
+    72,
+  )
+  cloud.frustumCulled = false
+  cloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(cloud)
+  const puff = new T.Object3D()
+  return (camera, players, reduced) => {
+    cloud.count = 0
+    if (reduced) return
+    puff.quaternion.copy(camera.quaternion)
+    for (const p of players) {
+      const speed = Math.hypot(p.v.x, p.v.z)
+      if (speed < 2.7 || p.motion) continue
+      const angle = p.step + 0.6,
+        step = Math.floor(angle / pi)
+      const x = p.v.x / speed,
+        z = p.v.z / speed
+      const strength = Math.min(1, (speed - 2.7) / 2.6)
+      for (let i = 0; i < 12; i++) {
+        const foot = step - (i % 2)
+        const age = (angle - foot * pi) / (speed * 4.08)
+        if (age > 0.36) continue
+        const scatter = Math.sin(i * 9 + foot * 3)
+        const back = age * (speed + 0.3 + 0.9 * Math.cos(i)) + 0.05
+        const side = (foot % 2 ? 0.115 : -0.115) + age * 0.7 * scatter
+        const height = Math.max(0.024, 0.05 + age * (0.72 + 0.38 * scatter - 2.9 * age))
+        puff.position.set(p.x - back * x + side * z, height, p.z - back * z - side * x)
+        const size = (0.22 + age * 0.66) * strength * (1 - age / 0.36)
+        puff.scale.set(size * 1.6, size, 1)
+        puff.updateMatrix()
+        cloud.setMatrixAt(cloud.count++, puff.matrix)
+      }
+    }
+    cloud.instanceMatrix.needsUpdate = true
   }
 }

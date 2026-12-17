@@ -12,6 +12,7 @@
     </style>
   </head>
   <body>
+    <div id="art" aria-hidden="true"><!--art--></div>
     <canvas id="pitch" aria-label="Yelburnu'nda üçe üç futbol sahası"></canvas>
     <div id="hud">
       <header>
@@ -66,6 +67,14 @@
       <div id="cue" class="tag" hidden>›› ASYA · İKİ TIK</div>
       <div id="call" class="tag" hidden>Buraya!</div>
       <div id="notice" role="status" hidden></div>
+      <div id="lesson" hidden>
+        <div role="status">
+          <small id="lessonTitle"></small>
+          <strong id="reason"></strong>
+          <span id="advice"></span>
+        </div>
+        <button id="exitLesson" aria-label="Top kaybı tekrarını bitir">×</button>
+      </div>
       <div id="moves" hidden>
         <button id="prevMove" aria-label="Önceki hareket">‹</button>
         <div><strong id="moveName"></strong><span id="moveKey"></span><i></i></div>
@@ -74,13 +83,17 @@
       </div>
       <footer>
         <div id="intro">
-          <small
-            ><svg viewBox="0 0 24 24">
-              <path d="M12 22c-3-4-8-9-8-13a8 8 0 0 1 16 0c0 4-5 9-8 13Z" />
-              <circle cx="12" cy="9" r="2.8" /></svg
-            >YELBURNU <i>•</i> 3'E 3</small
-          >
-          <h1>İki Taş Arası</h1>
+          <h1 aria-label="Yıldız Krampon">
+            <span>YILDIZ<svg viewBox="0 0 114 96" aria-hidden="true">
+              <path fill="#ffc037" d="M70 0 76 33 112 31 81 55 85 88 59 69 24 93 41 57 18 39 53 35Z"/>
+              <path fill="currentColor" d="m0 10 57 10-5 9-52-19Zm4 49 30-1-5 9Z"/>
+            </svg></span>
+            <span>KRAMPON</span>
+          </h1>
+          <svg class="brush" viewBox="0 0 400 30" aria-hidden="true">
+            <path fill="#ef6334" d="m0 25 24-8-7-1 67-6-35 1Q239-6 394 8l-26 2 32 3Q274 9 145 22l46-7-163 14 14-5Z"/>
+          </svg>
+          <small>İKİ TAŞ ARASI</small>
         </div>
         <div id="energy" hidden>
           <b>10</b>
@@ -90,10 +103,16 @@
             <div class="bar power" id="power" hidden><div id="force"></div></div>
           </div>
         </div>
-        <button id="start" class="primary">
-          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3v18l15-9z" /></svg>Maça başla
-          <kbd>Enter</kbd>
-        </button>
+        <div id="kickoff">
+          <button id="career" class="primary">
+            <svg viewBox="0 0 24 24"><path d="m8 3-6 3 2 6 3-1v10h10V11l3 1 2-6-6-3a4 4 0 0 1-8 0Z"/></svg>Kariyer
+            <svg class="go" viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8"/></svg>
+          </button>
+          <button id="start">
+            <svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Hızlı maç
+            <kbd>Enter</kbd>
+          </button>
+        </div>
         <div id="tips" hidden></div>
         <button id="help">
           <svg viewBox="0 0 24 24">
@@ -118,6 +137,47 @@
     <div id="overlay" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="title"><div id="panel"></div></section>
     </div>
+    <main id="journey" hidden>
+      <div id="life">
+        <div id="pins"></div>
+        <div id="lifeInfo">
+          <div id="calendar"><strong id="lifeClock"></strong><span id="lifeDay"></span></div>
+          <div id="needs"></div>
+          <div id="pocket"></div>
+        </div>
+        <div id="lifeNav"><button id="townMap" hidden></button><button id="lifeBack"></button><button id="lifeLang"></button></div>
+        <div id="say" role="status"></div>
+        <div id="directions"></div>
+        <div id="lifeStick"><i></i></div>
+        <aside id="chart">
+          <div id="chartTitle"></div>
+          <div id="chartFrame"><canvas id="townPlan"></canvas><div id="you" hidden></div></div>
+          <div class="directory"><span id="where"></span><div id="connections"></div></div><div class="chartBar"><select id="destination"></select><span id="chartNote"></span><button id="clearRoute"></button></div>
+        </aside>
+        <div id="keepHud" hidden>
+          <div><b id="series"></b><span id="personalBest"></span></div>
+          <div id="when"></div><div id="powerTrack"><i></i></div>
+        </div>
+        <button id="juggle" hidden><kbd>Space</kbd><span></span></button>
+        <button id="streetKick" hidden><kbd>Q</kbd><span></span></button>
+        <div id="ballBeacon" hidden aria-hidden="true"></div>
+        <button id="useProp"><kbd>E</kbd><span></span></button>
+      </div>
+      <div id="stage">
+        <div id="stamp"></div>
+        <div id="angles"></div>
+      </div>
+      <div id="book">
+        <div id="bookTop">
+          <button id="storyBack">‹ Geri</button>
+          <small>YELBURNU</small>
+          <button id="language">EN</button>
+        </div>
+        <div id="storyPage"></div>
+        <div id="storyActions"></div>
+        <div id="saveWarning" role="alert" hidden></div>
+      </div>
+    </main>
     <script>
       /*js*/
     </script>

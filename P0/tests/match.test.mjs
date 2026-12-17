@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Match,
+  MatchClock,
   HALF,
   HZ,
   SETUP_TICKS,
   observation,
+  reviewLoss,
   R,
   v,
   dist,
@@ -13,6 +15,67 @@ import {
   techniques,
   tricks,
 } from '../src/match.ts'
+
+test('Top kaybı tekrarı pasın hedefini eler, yalnız o pozisyondaki açık hattı gösterir', () => {
+  const m = new Match()
+  for (let t = 0; t < 70; t++) m.step({ move: v(1), press: t === 43 ? ['pass'] : [] })
+  const e = m.events.find((e) => e.loss)
+  assert.equal(e.kind, 'intercept')
+  assert.equal(e.loss.cause, 'pass')
+  assert.equal(e.loss.target, 1)
+  assert.equal(e.loss.rival, 4)
+  const before = structuredClone(m.frames)
+  const note = reviewLoss(m.frames, e)
+  assert.equal(note.mate, 2)
+  assert.ok(note.tick < e.loss.decision && e.loss.decision < e.tick)
+  assert.ok(m.frames.some((f) => f.tick === e.tick))
+  for (let j = 0; j < 120; j++) m.step()
+  assert.deepEqual(reviewLoss(m.frames, e), note)
+  assert.deepEqual(m.frames.slice(0, before.length), before)
+  const decision = before.find((f) => f.tick === note.tick)
+  const marker = decision.players[3]
+  Object.assign(marker, v(decision.players[2].x, decision.players[2].z))
+  assert.equal(reviewLoss(before, e).mate, -1)
+  assert.equal(reviewLoss(m.frames, m.events.find((e) => e.kind === 'cue')), null)
+})
+
+test('Top sürme, vuruş hazırlığı ve çizgi kaybı ayrılır, yalancı vuruş kaydı oluşmaz', () => {
+  for (const action of ['shoot', 'cross', 'carry', 'out']) {
+    const m = new Match()
+    const prepare = action === 'shoot' || action === 'cross'
+    for (let t = 0; t < 88; t++) {
+      m.step({
+        move: action === 'out' ? v(0, -1) : v(1),
+        sprint: true,
+        press: prepare && t === 50 ? [action] : [],
+      })
+    }
+    const losses = m.events.filter((e) => e.loss)
+    assert.equal(losses.length, 1)
+    const e = losses[0]
+    assert.equal(e.loss.cause, prepare ? 'windup' : 'carry')
+    assert.equal(e.loss.rival, action === 'out' ? -1 : 3)
+    assert.ok(m.frames.some((f) => f.tick === e.tick))
+    if (prepare) {
+      assert.ok(reviewLoss(m.frames, e).tick < 51)
+      assert.equal(m.stats.passes + m.stats.shots, 0)
+    }
+  }
+})
+
+test('Rakibin kaybı ve arkadaşının kesilen pası oyuncuya yüklenmez', () => {
+  const m = new Match()
+  m.owner = -1
+  m.possession = 0
+  m.pending = { from: 1, to: 0 }
+  Object.assign(m.players[4], v(0, 0.05))
+  m.control()
+  assert.ok(m.events.some((e) => e.kind === 'intercept'))
+  assert.ok(!m.events.some((e) => e.loss))
+  const { events } = demonstrate('tackle')
+  assert.ok(events.some((e) => e.kind === 'tackle'))
+  assert.ok(!events.some((e) => e.loss))
+})
 
 test('Santradan düz veya kısa çapraz koşuyla savunmanın içinden yürüyerek gol atılmaz', () => {
   for (const sprint of [false, true])
@@ -346,6 +409,64 @@ test('Yürüyüş, koşu ve deparda şut yüklerken hız korunur, tam güçte te
       }
   }
 })
+test('Yürüyüşte, koşuda ve deparda orta yüklerken ve vururken adım kesilmez', () => {
+  for (const pace of [0.3, 0.65, 1, 1.52])
+    for (const side of [1, -1])
+      for (const hold of [0, 8, 18, 45]) {
+        const m = new Match()
+        m.half = side === 1 ? 1 : 2
+        m.setup(0, v())
+        m.think = () => {}
+        m.players.slice(1).forEach((p) => Object.assign(p, v(-9 * side, 6 - p.id * 2)))
+        const me = m.players[0]
+        const move = v(side * Math.min(pace, 1))
+        for (let t = -24; t <= hold + 12; t++) {
+          m.step({
+            move,
+            sprint: pace > 1,
+            press: t === 0 ? ['cross'] : [],
+            release: t === hold ? ['cross'] : [],
+          })
+          if (t < 0) continue
+          if (t < hold) {
+            assert.equal(m.charge?.kind, 'cross')
+            assert.ok(me.v.x * side >= pace * 4.65 - 0.01)
+          } else if (me.kick || m.lastStrike === m.tick) {
+            assert.ok(me.v.x * side > pace * 4.65 * 0.5, JSON.stringify({ pace, side, hold, t }))
+          }
+          if (m.lastStrike === m.tick) {
+            assert.ok(t >= hold)
+            assert.equal(m.ball.vy > 3, hold > 12)
+          }
+        }
+        assert.equal(m.events.filter((e) => e.kind === 'cross' && !e.id).length, 1)
+        assert.equal(m.stats.shots, 0)
+      }
+})
+test('Top yanda kalınca kısa pas, ara pas, şut ve ortada oyuncu adımını kesmez', () => {
+  for (const kind of ['pass', 'through', 'shoot', 'cross'])
+    for (const pace of [0.2, 0.3, 1, 1.52])
+      for (const side of [-1, 1])
+        for (const timing of [14, 21, 30]) {
+          const m = new Match()
+          m.think = () => {}
+          const me = m.players[0]
+          const charged = kind === 'shoot' || kind === 'cross'
+          const move = v(0, side * Math.min(1, pace))
+          const label = [kind, pace, side, timing].join('/')
+          for (let t = 0; t <= timing + 15; t++) {
+            m.step({
+              move,
+              sprint: pace > 1,
+              press: t === timing - (charged ? 12 : 0) ? [kind] : [],
+              release: t === timing ? [kind] : [],
+            })
+            if (me.kick || m.lastStrike === m.tick)
+              assert.ok(me.v.z * side >= pace * 4.65 * 0.8, label)
+          }
+          assert.equal(m.events.filter((e) => e.kind === kind && e.id === 0).length, 1, label)
+        }
+})
 test('Hava topunda F ve R tek başına vuruş yapmaz, eşzamanlı şut her iki sırada da çalışır', () => {
   for (const press of [['slide'], ['shoulder'], ['shoot', 'slide'], ['slide', 'shoot']]) {
     const m = new Match()
@@ -440,7 +561,11 @@ test('3 + 3, sabit oyuncu ve maç saatleri', () => {
   }
   assert.equal(m.phase, 'end')
   assert.equal(m.tick, HALF * 2)
-  assert.equal(m.frames.length, HALF / 2)
+  assert.equal(new Set(m.frames.map((f) => Math.ceil(f.tick / 4))).size, HALF / 2)
+  assert.ok(m.frames.every((f, i) => !i || f.tick > m.frames[i - 1].tick))
+  for (const e of m.events.filter((e) => e.loss || e.kind === 'out' || e.kind === 'goal')) {
+    assert.ok(m.frames.some((f) => f.tick === e.tick))
+  }
   assert.equal(m.score[0] + m.score[1], m.events.filter((e) => e.kind === 'goal').length)
   assert.ok(m.events.some((e) => e.kind === 'shoot' && e.id > 2))
   assert.ok(m.events.some((e) => e.kind === 'tackle'))
@@ -565,24 +690,53 @@ test('K06 standart 10 m pas, sürtünme ve falso', () => {
   }
   assert.equal(path(2), -path(-2))
 })
-test('K06 aynı girdiler 30/60/120 çizimde aynı skoru, temasları ve konumu üretir', () => {
+function playAt(fps, seconds, step) {
+  const clock = new MatchClock()
+  let ticks = 0
+  for (let frame = 0; frame < fps * seconds; frame++) {
+    const elapsed = (frame + 1) / fps - frame / fps
+    const steps = clock.advance(elapsed)
+    for (let n = 0; n < steps; n++) step(ticks++)
+  }
+  assert.equal(ticks, HZ * seconds)
+}
+test('K06 aynı girdiler 30/60/120 çizimde iki devre boyunca aynı skoru ve temas sırasını üretir', () => {
+  const seconds = 300
+  const inputs = Array.from({ length: seconds * HZ }, (_, n) => ({
+    move: v(Math.sin(n / 44), Math.cos(n / 105)),
+    sprint: n % 310 < 80,
+    press: n % 87 === 0 ? ['pass'] : n % 235 === 0 ? ['shoot'] : [],
+    release: n % 235 === 24 ? ['shoot'] : [],
+  }))
   const simulate = (fps) => {
     const m = new Match()
-    let debt = 0,
-      ticks = 0
-    for (let frame = 0; frame < fps * 36; frame++) {
-      debt += 60 / fps
-      while (debt >= 1) {
-        m.step({ move: v(Math.sin(ticks / 44), 0), press: ticks % 87 === 0 ? ['pass'] : [] })
-        ticks++
-        debt--
-      }
-    }
-    return { ball: m.ball, events: m.events, score: m.score }
+    playAt(fps, seconds, (n) => {
+      if (m.phase === 'break') m.nextHalf()
+      m.step(inputs[n])
+    })
+    assert.equal(m.phase, 'end')
+    assert.ok(m.events.some((e) => e.kind === 'goal'))
+    return { ball: m.ball, events: m.events, score: m.score, stats: m.stats }
   }
   const ref = simulate(60)
   assert.deepEqual(ref, simulate(30))
   assert.deepEqual(ref, simulate(120))
+})
+test('K06 çarpışmasız beş saniyelik uçuşta son konum farkı en fazla 5 cm', () => {
+  const flight = (fps) => {
+    const m = new Match()
+    m.owner = -1
+    Object.assign(m.ball, { x: -7, y: 1, v: v(3, 0.2), vy: 25, spin: 1.3 })
+    playAt(fps, 5, () => m.physics())
+    assert.equal(m.ball.bounces, 0)
+    assert.equal(m.events.length, 0)
+    return m.ball
+  }
+  const ref = flight(60)
+  for (const fps of [30, 120]) {
+    const b = flight(fps)
+    assert.ok(Math.hypot(dist(b, ref), b.y - ref.y) <= 0.05)
+  }
 })
 test('K07 iki tık, koşu, çağrı, duvar pası ve değişen savunma', () => {
   const m = new Match()
@@ -611,6 +765,7 @@ test('K08 hazırlık sırasında kaybedilen topa kuvvet yok', () => {
   for (let j = 0; j < 16; j++) m.step()
   assert.equal(m.stats.shots, 0)
   assert.equal(m.ball.v.x, 0)
+  assert.equal(m.players[0].foot.contact, undefined)
   assert.ok(m.events.some((e) => e.kind === 'miss'))
 })
 test('Normal koşuda ve deparda 46 farklı anda pas, şut ve orta tek temas üretir', () => {

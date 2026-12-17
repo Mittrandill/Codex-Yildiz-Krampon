@@ -1,12 +1,14 @@
 # Yıldız Krampon
 
-Yelburnu’nda iki taş arasında oynanan 3’e 3 mahalle futbolu. Bu sürümde tek bir futbolcuyu yönetir, Asya ve Rüzgâr ile iki devre boyunca oynarsın.
+Yelburnu’nda iki taş arasında oynanan 3’e 3 mahalle futbolu. **Kariyer** ile kendi futbolcunu oluşturup ilk yaz haftasına başla. **Hızlı maç** veya Enter ile doğrudan Asya ve Rüzgâr’ın takımına katıl.
 
 ## Oyna
 
-[Oyun dosyasını indir](https://github.com/Mittrandill/Codex-Yildiz-Krampon/raw/refs/heads/main/P0/dist/Yildiz-Krampon.html) ve bilgisayarında WebGL 2 destekleyen bir tarayıcıyla aç. Dosya çevrimdışı çalışır. Sekmeyi kapattığında maç sona erer.
+[Oyun dosyasını](P0/dist/Yildiz-Krampon.html) bilgisayarında WebGL 2 destekleyen bir tarayıcıyla aç. Dosya çevrimdışı çalışır. Kariyer kaydın bu tarayıcıda ve oyunu açtığın adreste tutulur. Hızlı maç sekmeyi kapattığında sona erer.
 
-Yön tuşlarıyla hareket et. Shift ile depar at, Q ile pas ver, Space ile şut çek ve D ile orta aç. Şut gösterip rakibin yanından çıkmak için Space basılıyken E’ye dokun. Esc menüsündeki **Hareketleri izle** bölümünde hareketleri ağır çekimde inceleyebilirsin.
+**Kariyerde** WASD veya yön tuşlarıyla yürü. Eşyaya yaklaş ve E’ye bas. Meydanda M ile haritayı aç. Boşluk tuşunu basılı tutup bırakarak topu kaldır. Top düşerken doğru anda tekrar bırak. Q ile topu ayağına alıp pas verebilirsin. Telefonda sol çubukla yürü ve **Sektir** düğmesini kullan. [Ev, sokak ve sektirme denemeleri](GAME.md)
+
+**Maçta** yön tuşlarıyla hareket et. Shift ile depar at, Q ile pas ver, Space ile şut çek ve D ile orta aç. Şut gösterip rakibin yanından çıkmak için Space basılıyken E’ye dokun. Esc menüsündeki **Hareketleri izle** bölümünde hareketleri ağır çekimde inceleyebilirsin.
 
 [Tüm kontroller ve maç kuralları](P0/README.md)
 

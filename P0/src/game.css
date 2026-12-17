@@ -312,18 +312,15 @@ h1 {
   border-color: #ffe897;
   font-weight: 850;
 }
-#start,
 #tips {
   position: absolute;
   left: 50%;
   translate: -50% 0;
   white-space: nowrap;
 }
-#start {
-  font-size: 21px;
-  min-height: 64px;
-  padding: 0 26px;
-  border-radius: 16px;
+#kickoff {
+  display: flex;
+  align-items: center;
 }
 kbd {
   font:
@@ -481,7 +478,31 @@ summary {
   color: var(--gold);
   font-weight: 650;
 }
-#actions button {
+#editLayout {
+  width: 100%;
+  margin-top: 14px;
+}
+#layout {
+  position: relative;
+  width: 182px;
+  height: 213px;
+  margin: 16px auto;
+  touch-action: none;
+}
+#layoutStatus {
+  color: var(--gold);
+  text-align: center;
+}
+#layout button.moving,
+#layout button[aria-pressed='true'] {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+#layout button {
+  cursor: grab;
+}
+#actions button,
+#layout button {
   position: absolute;
   width: 55px;
   height: 55px;
@@ -492,27 +513,30 @@ summary {
   border: 2px solid #fff9;
   min-height: 48px;
 }
-[data-key='pass'] {
+[data-slot='pass'] {
   right: 0;
   bottom: 0;
-  background: #ffce46ed !important;
-  color: var(--ink);
   width: 65px !important;
   height: 65px !important;
 }
-[data-key='shoot'] {
+[data-key='pass'],
+[data-action='pass'] {
+  background: #ffce46ed !important;
+  color: var(--ink);
+}
+[data-slot='shoot'] {
   right: 1px;
   bottom: 73px;
 }
-[data-key='through'] {
+[data-slot='through'] {
   right: 67px;
   bottom: 55px;
 }
-[data-key='cross'] {
+[data-slot='cross'] {
   right: 61px;
   bottom: 114px;
 }
-[data-key='skill'] {
+[data-slot='skill'] {
   right: 124px;
   bottom: 27px;
 }
@@ -522,19 +546,53 @@ summary {
   margin-top:8px;
   font-size:12px;
 }
-#actions [data-key='roulette'] {
-  right:124px;
-  bottom:158px;
+[data-slot='roulette'] {
+  right: 124px;
+  bottom: 158px;
 }
-#actions [data-key='roll'],
-#actions [data-key='slide'] {
+[data-slot='roll'] {
   right: 0;
   bottom: 139px;
+}
+#layout [data-action='roll'],
+#actions [data-key='roll'],
+#actions [data-key='slide'] {
   font-size: 10px;
 }
-[data-key='shoulder'] {
+[data-slot='shoulder'] {
   right: 124px;
   bottom: 95px;
+}
+@media (min-width: 545px) and (max-height: 520px) {
+  #panel:has(#layout) {
+    display: grid;
+    grid-template-columns: 1fr 182px;
+    column-gap: 15px;
+    align-items: center;
+  }
+  #panel:has(#layout) :is(h2, p, .btns) {
+    margin: 4px 0;
+    grid-column: 1;
+  }
+  #panel:has(#layout) h2 {
+    font-size: 23px;
+  }
+  #panel:has(#layout) p {
+    font-size: 14px;
+    text-align: left;
+  }
+  #panel:has(#layout) .btns {
+    gap: 4px;
+  }
+  #panel:has(#layout) .btns button {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  #layout {
+    grid-column: 2;
+    grid-row: 1 / 6;
+    margin: 0;
+  }
 }
 #moves {
   position: absolute;
@@ -548,6 +606,47 @@ summary {
   align-items: center;
   gap: 5px;
   text-align: center;
+}
+#lesson {
+  position: absolute;
+  left: 50%;
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  max-width: 94vw;
+  background: var(--panel);
+  padding: 12px 12px 12px 18px;
+  border-radius: 16px;
+  line-height: 1.35;
+  font-size: clamp(13px, 2.2vh, 18px);
+  box-shadow: 0 5px 20px #09252640;
+}
+#lesson strong {
+  display: block;
+  margin: 2px 0;
+}
+#lesson small {
+  font-size: 0.75em;
+  letter-spacing: 1px;
+}
+#lesson span {
+  font-size: 0.91em;
+}
+#lesson.decision span {
+  color: var(--gold);
+}
+#exitLesson {
+  padding: 0;
+  font-size: 24px;
+}
+@media (max-height: 450px) {
+  #lesson {
+    padding: 6px 8px 6px 12px;
+    gap: 8px;
+  }
 }
 #moves button {
   font-size: 26px;
@@ -630,11 +729,7 @@ body.demo .tag {
   .time b {
     font-size: 12px;
   }
-  #start {
-    min-height: 52px;
-    font-size: 17px;
-    padding: 0 16px;
-  }
+
   #help {
     font-size: 14px;
     padding: 0 12px;
@@ -678,17 +773,8 @@ body.demo .tag {
     min-width: 48px;
     min-height: 48px;
   }
-  #start {
-    position: static;
-    translate: none;
-  }
-  #intro {
-    position: absolute;
-    bottom: 80px;
-  }
-  #help {
-    gap: 4px;
-  }
+  #help { padding: 0 10px; gap: 4px }
+  #help svg { display: none }
   .tag {
     font-size: 11px;
   }

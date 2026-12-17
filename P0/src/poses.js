@@ -125,6 +125,78 @@ function dribble(m, tick, body, head, arms, legs, ball) {
     foot.rotation.x = mix(foot.rotation.x, -thigh.rotation.x - calf.rotation.x, amount)
   }
 }
+// Aim the striking limb in the player's local space. Blend the correction out
+// before recovery so the foot never follows a departing ball.
+function alignStrike(m, phase, body, head, legs, ball) {
+  const weight = ease(Math.max(0, 1 - Math.abs(phase - 1) * (phase < 1 ? 3 : 5)))
+  if (!weight) return
+  const target = body.parent.worldToLocal(ball)
+  const overhead = m.kind === 'bicycle'
+  if (phase < 1) {
+    // Leave clearance on the approach. A deflection must not pull a player
+    // backwards, sideways or into the ground during a missed attempt.
+    const forward = overhead ? -target.z : target.z
+    if (forward < -0.2 || forward > 1.35 || Math.abs(target.x) > 0.75 || Math.abs(target.y - m.height) > 0.5)
+      return
+    target.z += overhead ? 0.06 : -0.06
+  }
+  if (m.kind === 'header') {
+    // Meet the ball with the forehead, keeping the neck above the shoulders.
+    const roll = -Math.asin(Math.max(-0.4, Math.min(0.4, target.x / head.position.y)))
+    const pitch = Math.asin(Math.max(-0.65, Math.min(0.65, (target.z - 0.313) / head.position.y)))
+    body.rotation.z = mix(body.rotation.z, roll, weight)
+    body.rotation.x = mix(body.rotation.x, pitch, weight)
+    head.rotation.x = mix(head.rotation.x, 0.09 - pitch, weight)
+    // Account for the lateral reach lost when the torso rolls and pitches together.
+    const neck = head.position.clone().applyQuaternion(body.quaternion)
+    body.position.x = mix(body.position.x, target.x - neck.x, weight)
+    body.position.z = mix(body.position.z, target.z - neck.z - .29, weight)
+    body.position.y = mix(body.position.y, target.y - neck.y - .065, weight)
+    return
+  }
+
+  const air = overhead || m.kind === 'volley'
+  // Offsets from the visible ball centre to the boot centre, in metres.
+  target.z += overhead ? 0.30 : air ? -0.28 : -0.30
+  target.y -= air ? 0.08 : 0.02
+  reachWithBoot(body, legs[m.side === 1 ? 1 : 0], target, weight, air ? 0.22 : 0.12)
+}
+
+// A ground pass can leave the foot sideways. Approach the visible ball from
+// the player's side, allowing for the longer toe and narrower inside edge.
+export function groundStrike(body, leg, target, elapsed) {
+  const distance = Math.hypot(target.x, target.z)
+  if (distance < 0.01) return
+  const weight = ease(Math.max(0, 1 - Math.abs(elapsed) / 4))
+  const forward = Math.abs(target.z) / distance
+  const clearance = 0.265 + 0.05 * forward ** 2
+  target.x -= (target.x / distance) * clearance
+  target.z -= (target.z / distance) * clearance
+  target.y -= 0.025
+  reachWithBoot(body, leg, target, weight, 0.18)
+}
+
+function reachWithBoot(body, { thigh, calf, foot, boot }, target, weight, maxShift) {
+  const desired = target
+    .sub(body.position)
+    .applyQuaternion(body.quaternion.clone().invert())
+    .sub(thigh.position)
+  const center = () => body.worldToLocal(foot.localToWorld(boot.position.clone())).sub(thigh.position)
+  // Flex the knee for a close ball before turning the hip. Bone lengths stay fixed.
+  const upper = -calf.position.y,
+    lower = -foot.position.y - boot.position.y
+  const cosine = (desired.lengthSq() - upper ** 2 - lower ** 2) / (2 * upper * lower)
+  const bend = Math.acos(Math.max(-0.85, Math.min(1, cosine)))
+  calf.rotation.x = mix(calf.rotation.x, bend, weight)
+  const turn = thigh.quaternion.clone().setFromUnitVectors(center().normalize(), desired.clone().normalize())
+  // Limit the correction when the ball is already underneath the hip.
+  const angle = 2 * Math.acos(Math.min(1, turn.w))
+  thigh.quaternion.slerp(turn.multiply(thigh.quaternion), weight * Math.min(1, 1.3 / angle))
+  const shift = desired.sub(center()).applyQuaternion(body.quaternion)
+  shift.clampLength(0, maxShift)
+  body.position.addScaledVector(shift, weight)
+}
+
 export function pose(m, tick, body, head, arms, legs, ball) {
   if (!m || tick < m.start || tick >= m.end) return
   if (m.axes) return dribble(m, tick, body, head, arms, legs, ball)
@@ -187,4 +259,5 @@ export function pose(m, tick, body, head, arms, legs, ball) {
     arm.rotation.z = mix(arm.rotation.z, s * spread, w)
     fore.rotation.x = mix(fore.rotation.x, -0.48, w)
   }
+  if (ball) alignStrike(m, phase, body, head, legs, ball)
 }

@@ -1,10 +1,16 @@
-import { Match, SETUP_TICKS, v, demonstrate, techniques, tricks } from './match'
-import { createView } from './view'
+import {
+  Match, MatchClock, HALF, HZ, SETUP_TICKS, clamp, v, demonstrate, techniques, tricks, reviewLoss,
+} from './match.ts'
+import { createView } from './view.js'
+import { createJourney } from './journey.js'
+import { shirtPrint } from './career.ts'
 const $ = (id) => document.getElementById(id)
 const render = createView($('pitch'))
 let match = new Match(),
   state = 'ready'
 const opt = {
+  profile: null,
+  story: null,
   assist: true,
   guide: true,
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -33,6 +39,26 @@ const keyName = (action) =>
   Object.keys(mapping)
     .find((k) => mapping[k] === action)
     .replace('Key', '')
+// Roll and slide are never visible together. They share one reachable position.
+const touchLabels = {
+  pass: 'Pas',
+  shoot: 'Şut',
+  cross: 'Orta',
+  through: 'Ara pas',
+  skill: 'Makas',
+  shoulder: 'Sakla',
+  roll: 'Taban / Kay',
+  roulette: 'Rulet',
+}
+const defaultSlots = Object.fromEntries(Object.keys(touchLabels).map((a) => [a, a]))
+let slots = { ...defaultSlots }
+function applySlots() {
+  for (const b of $('actions').querySelectorAll('button')) {
+    const key = b.dataset.key
+    b.dataset.slot = slots[key === 'slide' ? 'roll' : key]
+  }
+}
+applySlots()
 let bind = null,
   coastTicks = 0
 let press = [],
@@ -48,6 +74,7 @@ let sound,
   noticeTime = 0,
   consumed = 0,
   replay = [],
+  lesson = null,
   frame = 0,
   back = 'ready',
   dirty = true,
@@ -92,6 +119,7 @@ function events() {
       tone(e.kind === 'shoot' ? 215 : 168, 0.125, 0, e.kind === 'receive' ? 0.032 : 0.14, 48)
     }
     if (e.kind === 'goal') {
+      if (opt.profile && match.phase === 'live') journey.suspend(match)
       notice(e.text, 1.65)
       ;[330, 415, 494, 660].forEach((f, i) => tone(f, 0.42, i * 0.085, 0.09))
     }
@@ -100,6 +128,7 @@ function events() {
       tone(540, 0.09)
     }
     if (e.kind in tricks) tone(176, 0.09, 0, 0.07, 75)
+    if (e.id === 0 && e.kind === 'receive' && match.players[0].action === 'cushion') notice(e.text, 0.65)
     if (e.kind === 'stop') notice(match.players[e.id].name + ' · Topu kesti', 0.62)
     if (e.kind === 'block') {
       tone(132, 0.095, 0, 0.16, 46)
@@ -133,8 +162,15 @@ function clear() {
   document.querySelectorAll('.down').forEach((b) => b.classList.remove('down'))
 }
 function hud() {
+  opt.story = state === 'journey' ? journey.scene : null
+  $('journey').hidden = !opt.story
+  $('hud').hidden = !!opt.story
+  $('art').hidden = !opt.story && state !== 'ready' && !(state === 'menu' && back === 'ready')
+  $('energy').querySelector('b').textContent = opt.profile?.number ?? 10
+  $('energy').querySelector('strong').textContent = opt.profile ? shirtPrint(opt.profile.shirt) : 'SEN'
   document.body.classList.toggle('demo', demo >= 0)
   $('moves').hidden = demo < 0
+  $('lesson').hidden = !lesson
   const live = state === 'play',
     intro = state === 'ready' || (state === 'menu' && back === 'ready')
   document.body.classList.toggle('touch', opt.touch)
@@ -143,10 +179,12 @@ function hud() {
   document.body.classList.toggle('play', !intro)
   $('touch').hidden = !opt.touch || !live
   $('overlay').hidden = state !== 'menu'
-  $('intro').hidden = $('start').hidden = !intro
+  $('intro').hidden = $('kickoff').hidden = !intro
   $('tips').hidden = $('energy').hidden = intro || state === 'replay'
   $('help').hidden = state === 'replay'
-  $('pause').title = state === 'replay' ? 'Tekrarı bitir' : 'Duraklat ve ayarlar (Esc)'
+  $('pause').title = state === 'replay' ? 'Tekrarı bitir' : intro ? 'Menü ve ayarlar (Esc)' : 'Duraklat ve ayarlar (Esc)'
+  $('pause').setAttribute('aria-label', $('pause').title)
+  $('pause').querySelector('path').setAttribute('d', intro ? 'M4 6h16M4 12h16M4 18h16' : 'M8 5v14m8-14v14')
   $('sound').innerHTML =
     '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="' +
     (opt.sound ? 'M16 9q3 3 0 6m3-9q6 6 0 12' : 'M16 9l6 6m0-6-6 6') +
@@ -308,6 +346,7 @@ function close() {
   document.activeElement?.blur()
   if (state === 'replay') {
     demo = -1
+    lesson = null
     state = 'menu'
     hud()
     return
@@ -320,17 +359,87 @@ function close() {
   hud()
 }
 function restart() {
+  opt.profile = null
   match = new Match()
   consumed = 0
   clear()
   state = 'ready'
   hud()
 }
+const journey = createJourney({
+  exit: restart,
+  launch(fixture, profile, resume) {
+    match = fixture
+    consumed = match.events.length
+    opt.profile = profile
+    if (resume) {
+      state = 'play'
+      dialog(match.phase === 'break' ? 'summary' : 'pause')
+    } else start()
+  },
+  tone,
+  townKey: () => padMode ? 'X' : keyName('pass'),
+  passKey: () => padMode ? 'A' : keyName('pass'),
+  reduced: () => opt.reduced,
+})
+function careerPage(open) {
+  document.activeElement?.blur()
+  audio()
+  clear()
+  opt.profile = null
+  state = 'journey'
+  hud()
+  if (open) journey.open()
+  else journey.show()
+}
+$('career').onclick = () => careerPage(true)
+function leaveCareerMatch(abandon = false) {
+  if (journey.leave(match, abandon)) careerPage(false)
+}
+function playTime(e) {
+  const when = Math.ceil(e.tick / HALF)
+  const sec = Math.floor(((e.tick - 1) % HALF) / HZ)
+  return when + '. devre · ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+}
+function clipFrames(e) {
+  const half = Math.ceil(e.tick / HALF)
+  const start = match.events.findLast(
+    (p) => p.tick < e.tick && (p.kind === 'out' || p.kind === 'goal'),
+  )
+  const from = Math.max(e.tick - 158, (start?.tick ?? 0) + 1)
+  const until = e.loss ? e.tick : e.tick + 34
+  return match.frames.filter((f) => f.half === half && f.tick >= from && f.tick <= until)
+}
+function lossNote(e, frames) {
+  const info = reviewLoss(frames, e)
+  const name = match.players[info.rival]?.name
+  let reason, advice
+  if (e.kind === 'out') {
+    reason = e.loss.cause === 'pass' ? 'Pasın dışarı çıktı.' : 'Topu çizginin dışına sürdün.'
+    advice = 'Çizgiye yaklaşırken saha içine dön.'
+  } else if (e.loss.cause === 'pass') {
+    reason = name + ' pasını kesti.'
+    advice = 'Pas vermeden önce rakibin hangi yöne koştuğuna bak.'
+  } else if (e.loss.cause === 'windup') {
+    reason = 'Sen vuramadan ' + name + ' topa dokundu.'
+    advice = 'Rakip yaklaşırken vuruşa biraz daha erken başla.'
+  } else if (e.kind === 'shoulder') {
+    reason = name + ' omuz verince top ayağından açıldı.'
+    advice = 'Gövdeni top ile rakibin arasına koy.'
+  } else {
+    reason = e.kind === 'stop' ? 'Topu sürerken ' + name + ' önünü kesti.' : name + ' ayağından topu çaldı.'
+    advice = 'Rakip yaklaşırken topu sakla ya da yön değiştir.'
+  }
+  if (info.mate > 0) advice = (info.mate === 1 ? 'Asya’ya' : 'Rüzgâr’a') + ' pas yolu açıktı.'
+  return { ...info, reason, advice }
+}
 function review(e) {
   const label = match.players[e.id]?.name || ''
-  const when = Math.floor((e.tick - 1) / 5400) + 1
-  const sec = Math.floor(((e.tick - 1) % 5400) / 60)
-  const title = when + '. devre · ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+  const title = playTime(e)
+  if (e.loss) {
+    const { reason, advice } = lossNote(e, clipFrames(e))
+    return '<p><b>' + title + ' · Top kaybı</b><br>' + reason + ' ' + advice + '</p>'
+  }
   const explain = {
     complete: label + ' → ' + match.players[e.other]?.name + '. Pas arkadaşına ulaştı.',
     intercept: match.players[e.other]?.name + ' araya girdi. Pas vermeden önce koşu yolunu kontrol et.',
@@ -341,19 +450,29 @@ function review(e) {
     shoot: label + ' şut çekti. Pas seçeneği ile kaleye giden açıyı karşılaştır.',
     receive: label + ' topu aldı. İlk dokunuş için açık tarafı bul.',
     tackle: label + ' topa müdahale etti. Rakibin ne zaman yaklaştığına bak.',
+    slide: 'Kayarak müdahale. Topa uzanırken arkanda kalan boşluğa bak.',
+    header: 'Kafa vuruşu. Ortaya ne zaman yükseldiğine bak.',
+    volley: 'Vole. Vuruş anında destek ayağının yönüne bak.',
+    bicycle: 'Röveşata. Sırtını kaleye dönerken topun nerede olduğuna bak.',
   }
   return '<p><b>' + title + '</b><br>' + (explain[e.kind] || e.text) + '</p>'
 }
 function playClip(e) {
-  replay = match.frames.filter(
-    (f) => f.tick >= e.tick - 158 && f.tick <= e.tick + 34 && f.half === Math.ceil(e.tick / 5400),
-  )
+  replay = clipFrames(e)
   if (!replay.length) return
+  if (e.loss) {
+    lesson = lossNote(e, replay)
+    lesson.index = replay.findIndex((f) => f.tick === lesson.tick)
+    $('lessonTitle').textContent = 'Leyla Hoca · ' + playTime(e)
+    $('reason').textContent = lesson.reason
+    $('advice').textContent = lesson.advice
+  }
   frame = 0
   state = 'replay'
   hud()
-  notice('Pozisyon tekrarı · Çıkmak için dokun', 6)
+  if (!lesson) notice((techniques[e.kind]?.label ?? 'Pozisyon tekrarı') + ' · Çıkmak için dokun', 6)
 }
+$('exitLesson').onclick = close
 const moves = [...Object.keys(techniques), 'shield', ...Object.keys(tricks)]
 function showMove(index) {
   demo = (index + moves.length) % moves.length
@@ -407,6 +526,67 @@ function showMove(index) {
 $('prevMove').onclick = () => showMove(demo - 1)
 $('nextMove').onclick = () => showMove(demo + 1)
 $('exitMoves').onclick = close
+function editSlots(btn) {
+  const board = $('layout')
+  const draft = { ...slots }
+  let selected = null
+  function refresh(message) {
+    for (const b of board.children) {
+      b.dataset.slot = draft[b.dataset.action]
+      b.setAttribute('aria-pressed', String(b === selected))
+    }
+    $('layoutStatus').textContent = message
+  }
+  function swap(a, b) {
+    const from = a.dataset.action
+    const to = b.dataset.action
+    const previous = draft[from]
+    draft[from] = draft[to]
+    draft[to] = previous
+    selected = null
+    refresh(touchLabels[from] + ' ve ' + touchLabels[to] + ' yer değiştirdi.')
+  }
+  function select(b) {
+    if (selected && selected !== b) return swap(selected, b)
+    selected = selected ? null : b
+    refresh(selected ? b.textContent + ' seçildi. İkinci düğmeye dokun.' : 'Bir düğme seç.')
+  }
+  for (const [action, label] of Object.entries(touchLabels)) {
+    const b = document.createElement('button')
+    b.dataset.action = action
+    b.textContent = label
+    board.append(b)
+    b.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return
+      b.setPointerCapture(e.pointerId)
+      b.classList.add('moving')
+    }
+    b.onlostpointercapture = () => b.classList.remove('moving')
+    b.onpointerup = (e) => {
+      if (!b.hasPointerCapture(e.pointerId)) return
+      const target = document.elementFromPoint(e.clientX, e.clientY)
+      if (target === b) select(b)
+      else if (target?.parentElement === board) swap(b, target)
+    }
+    // Keyboard, controller and assistive activation have no pointer sequence.
+    b.onclick = (e) => {
+      if (!e.detail) select(b)
+    }
+  }
+  refresh('Taban ve kayma aynı konumu kullanır.')
+  btn('Uygula', () => {
+    slots = draft
+    applySlots()
+    opt.touch = true
+    dialog('settings')
+  }, true)
+  btn('Sıfırla', () => {
+    Object.assign(draft, defaultSlots)
+    selected = null
+    refresh('Başlangıç düzeni geri geldi.')
+  })
+  btn('Vazgeç', () => dialog('settings'))
+}
 function dialog(page) {
   if (state !== 'menu') back = state
   state = 'menu'
@@ -415,26 +595,34 @@ function dialog(page) {
   const panel = $('panel'),
     s = match.stats
   const summary = match.phase !== 'live'
-  const choices = match.events.filter((e) => e.tick > (match.half - 1) * 5400)
+  const earliest = match.frames[0]?.tick ?? 0
+  const choices = match.events.filter((e) => e.tick > (match.half - 1) * HALF && e.tick >= earliest)
+  const loss = choices.findLast((e) => e.loss)
+  const technique = choices.findLast(
+    (e) => !e.id && ['header', 'volley', 'bicycle', 'slide'].includes(e.kind),
+  )
   const good = choices.find((e) => !e.id && ['complete', 'run', 'recover', 'goal'].includes(e.kind))
   const bad =
     choices.find((e) => !e.id && ['miss', 'intercept'].includes(e.kind)) ||
     choices.find((e) => e.kind === 'goal' && e.other === 1)
   const clips = []
   for (const e of [
+    technique,
+    loss,
     good,
     bad,
     ...choices
       .filter((e) => ['shoot', 'goal', 'complete', 'tackle', 'receive'].includes(e.kind))
       .reverse(),
   ]) {
-    if (e && clips.every((c) => Math.abs(c.tick - e.tick) > 72)) clips.push(e)
+    if (e && (e === loss ? !clips.includes(e) : clips.every((c) => Math.abs(c.tick - e.tick) > 72)))
+      clips.push(e)
     if (clips.length >= 2) break
   }
   let html = '<small>YILDIZ KRAMPON · YELBURNU</small>'
   if (page === 'help') {
     html +=
-      '<h2>Kontroller</h2><p>10 numara sensin. YEL petrol formayla, TAŞ kırmızıyla oynuyor. Topu taşların arasından bir metrenin altında geçir.</p>'
+      '<h2>Kontroller</h2><p>' + (opt.profile?.number ?? 10) + ' numara sensin. YEL petrol formayla, TAŞ kırmızıyla oynuyor. Topu taşların arasından bir metrenin altında geçir.</p>'
     for (const [label, key] of [
       ['Hareket / depar', 'Yön tuşları / Shift · Sol çubuk / RT'],
       ['Pas / çağır / kapat', keyName('pass') + ' · A'],
@@ -462,6 +650,11 @@ function dialog(page) {
       '<p>Yerden pas sana gelirken yönünü seç. Tek pas için pas tuşuna, gelişine vurmak için şuta dokun. Temastan önce makas tuşuyla vazgeçip topu kontrol edebilirsin.</p><p>Rakip taç, korner veya aut kullanırken sarı çubuk bitmeden yön tuşlarıyla yerini al. Vuruş sendeyse yön seçip pas ya da orta verebilirsin.</p>'
     html +=
       '<p>Koşarken şut gücünü doldurup bırak. Güç dolunca koşu sırasında vuruş kendiliğinden yapılır. Yüksek orta için bir, alçak orta için iki kez orta iste.</p><p>Havadaki topa şut tuşuyla vur. Oyuncun temas yüksekliğine göre kafa veya vole seçer. Röveşata için kayma tuşunu basılı tutarken şuta bas. Dokunmatikte + Şut ile şut düğmesini birlikte kullan.</p>'
+  } else if (page === 'layout') {
+    html +=
+      '<h2>Düğmeleri taşı</h2><p>Bir düğmeyi diğerinin üstüne sürükle veya ikisine sırayla dokun. Yeni düzen bu oturumda geçerli.</p>' +
+      '<div id="layout" role="group" aria-label="Dokunmatik düğmeler"></div>' +
+      '<p id="layoutStatus" role="status"></p>'
   } else if (page === 'settings') {
     html += '<h2>Maç ayarları</h2>'
     for (const [key, name] of Object.entries({
@@ -485,6 +678,7 @@ function dialog(page) {
         (opt[key] ? 'checked' : '') +
         '></label>'
     }
+    html += '<button id="editLayout">Dokunmatik düğmeleri taşı</button>'
     html += '<p>Eylem tuşları · Değiştirmek için seç ve yeni tuşa bas.</p>'
     for (const [a, label] of Object.entries({
       pass: 'Pas',
@@ -500,15 +694,16 @@ function dialog(page) {
       html +=
         '<div class="row">' + label + '<button data-bind="' + a + '">' + keyName(a) + '</button></div>'
   } else if (page === 'reset') {
-    html +=
-      '<h2>Maç yeniden başlasın mı?</h2><p>Mevcut skor ve bu karşılaşmanın pozisyonları silinir.</p>'
+    html += opt.profile
+      ? '<h2>Maçtan ayrıl?</h2><p>Meydana dönersen maç ve oyun saati durur. Saha kapısında aynı skor ve süreyle devam edebilirsin.</p>'
+      : '<h2>Maç yeniden başlasın mı?</h2><p>Mevcut skor ve bu karşılaşmanın pozisyonları silinir.</p>'
+  } else if (page === 'abandon') {
+    html += '<h2>Maçı bırak?</h2><p>Bugünkü maç kaçırılmış sayılacak. Skor ve gözlem notu kaydedilmeyecek. Akşam evde devam edeceksin.</p>'
   } else if (summary) {
     html +=
       '<h2>' +
       (match.phase === 'end' ? 'Maç bitti' : 'Devre arası') +
-      ' · ' +
-      match.score.join(' – ') +
-      '</h2>'
+      '</h2><div class="result"><b>YEL</b><strong>' + match.score.join(' – ') + '</strong><b>TAŞ</b></div>'
     html +=
       '<div class="row">İsabetli pas <span>' +
       s.completed +
@@ -543,13 +738,28 @@ function dialog(page) {
         )
         .join('') +
       '</details>'
-    html += '<p><b>Leyla Hoca’nın notları</b></p>' + clips.map(review).join('')
+    html += '<p class="coach"><b>Leyla Hoca’nın notları</b></p>' + clips.map(review).join('')
+    if (opt.profile && match.phase === 'end') {
+      const invited = journey.finish(match)
+      html += '<p>' + (invited ? 'Belediye denemesi için davetin var.' :
+        'Bir sonraki açık maçta yine izleneceksin. Son üç maçta 65 ortalama davet için yeterli.') + '</p>'
+    }
   } else
     html +=
       '<h2>' +
       (back === 'ready' ? 'İki Taş Arası' : 'Maç duraklatıldı') +
       '</h2><p>Yelburnu · İki taşlı saha · 2 × 90 saniye</p>'
+  if (opt.profile && !journey.suspend(match))
+    html += '<p>Tarayıcıya kayıt yapılamadı. Bu sekmeyi açık tut.</p>'
   panel.innerHTML = html + '<div class="btns"></div>'
+  panel.querySelector('h2').id = 'title'
+  if (panel.querySelector('.result')) {
+    const teams = panel.querySelectorAll('.result b')
+    document.querySelectorAll('.teams svg').forEach((shield, i) => teams[i].prepend(shield.cloneNode(true)))
+    const face = $('face-leyla').cloneNode()
+    face.removeAttribute('id')
+    panel.querySelector('.coach').prepend(face)
+  }
   const btn = (name, fn, main = false) => {
     const el = document.createElement('button')
     el.textContent = name
@@ -557,32 +767,45 @@ function dialog(page) {
     if (main) el.className = 'primary'
     panel.lastElementChild.append(el)
   }
-  if (page === 'reset') {
-    btn('Vazgeç', () => dialog('pause'), true)
-    btn('Yeniden başlat', restart)
+  if (page === 'layout') {
+    editSlots(btn)
+  } else if (page === 'reset') {
+    btn('Vazgeç', () => dialog(summary ? 'summary' : 'pause'), true)
+    if (opt.profile) {
+      btn('Meydana dön', () => leaveCareerMatch())
+      btn('Maçı bırak', () => dialog('abandon'))
+    } else btn('Yeniden başlat', restart)
+  } else if (page === 'abandon') {
+    btn('Vazgeç', () => dialog('reset'), true)
+    btn('Maçı bırak ve eve dön', () => leaveCareerMatch(true))
   } else if (['help', 'settings'].includes(page)) {
     btn('Geri', () => dialog(summary ? 'summary' : 'pause'), true)
     if (page === 'help') btn('Hareketleri izle', () => showMove(0))
+    else $('editLayout').onclick = () => dialog('layout')
   } else {
     btn(
       summary
         ? match.phase === 'end'
-          ? 'Rövanş'
+          ? opt.profile ? 'Akşam eve dön' : 'Rövanş'
           : 'İkinci devre'
         : back === 'ready'
           ? 'Maça başla'
           : 'Devam et',
-      summary || back === 'ready' ? start : close,
+      opt.profile && match.phase === 'end' ? () => careerPage(false) : summary || back === 'ready' ? start : close,
       true,
     )
     if (!summary) {
       btn('Kontroller', () => dialog('help'))
       btn('Ayarlar', () => dialog('settings'))
       btn('Hareketleri izle', () => showMove(0))
-      if (back === 'play') btn('Baştan oyna', () => dialog('reset'))
+      if (back === 'play' && !opt.profile) btn('Baştan oyna', () => dialog('reset'))
     }
-    if (summary && match.phase === 'end') btn('Ana ekran', restart)
-    clips.forEach((e, i) => btn(i + 1 + '. pozisyonu izle', () => playClip(e)))
+    if (opt.profile && match.phase !== 'end') btn('Maçtan ayrıl', () => dialog('reset'))
+    if (!opt.profile && match.phase === 'end') btn('Ana ekran', restart)
+    clips.forEach((e, i) => btn(
+      i + 1 + '. pozisyonu izle' + (e.loss ? ' · Top kaybı' : ''),
+      () => playClip(e),
+    ))
   }
   panel.querySelectorAll('[data-opt]').forEach(
     (input) =>
@@ -630,6 +853,14 @@ $('pitch').onclick = () => {
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
+  if (state === 'journey') {
+    if (e.code === 'Escape') journey.back()
+    else if (journey.key(e.code,true)) e.preventDefault()
+    else if (!e.target.matches('input, select') && mapping[e.code] === 'pass' &&
+      (journey.control('square', true) || journey.control('pass', true)))
+      e.preventDefault()
+    return
+  }
   if (e.code === 'Escape') {
     e.preventDefault()
     pause()
@@ -677,13 +908,20 @@ addEventListener('keydown', (e) => {
   if (mapping[e.code]) press.push(mapping[e.code])
 })
 addEventListener('keyup', (e) => {
+  if (state === 'journey') journey.key(e.code,false)
+  if (state === 'journey' && mapping[e.code] === 'pass') journey.control('pass', false)
   keys.delete(e.code)
   if (state === 'play' && mapping[e.code]) release.push(mapping[e.code])
 })
 function blur() {
+  if(state==='journey') journey.blur()
   if (state === 'play') dialog('pause')
 }
 addEventListener('blur', blur)
+addEventListener('pagehide', () => {
+  if(state==='journey') journey.blur()
+  if (opt.profile) journey.suspend(match)
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) blur()
 })
@@ -740,11 +978,21 @@ function gamepad() {
   for (let n = 0; n < held.length; n++) {
     if (held[n] === !!prevPad[n]) continue
     padMode = true
-    if (held[n] && n === 9) pause()
+    if (state === 'journey') {
+      if(n===3) journey.control('juggle',held[n])
+      if (n === 2 && held[n]) journey.control('square',true)
+      if (n === 0 && !journey.control('pass', held[n]) && held[n]) document.activeElement?.click()
+      if (held[n] && (n === 1 || n === 9)) journey.back()
+      if (held[n] && n >= 12 && n <= 15) {
+        const b = [...$('journey').querySelectorAll('button:enabled, input, select')].filter(el=>el.getClientRects().length)
+        b[(b.indexOf(document.activeElement) + b.length + ([12, 14].includes(n) ? -1 : 1)) % b.length].focus()
+      }
+    } else if (held[n] && n === 9) pause()
     else if (demo >= 0 && held[n]) {
       if (n === 1) close()
       if (n === 14 || n === 15) showMove(demo + (n === 14 ? -1 : 1))
     } else if (state === 'ready' && n === 0 && held[n]) start()
+    else if (state === 'ready' && n === 3 && held[n]) careerPage(true)
     else if (state === 'menu' && held[n]) {
       const b = [...$('panel').querySelectorAll('button,input')]
       if (n === 0) document.activeElement?.click()
@@ -788,25 +1036,28 @@ function step() {
   press = []
   release = []
   events()
+  if (opt.profile && match.phase === 'live' && !match.freeze && !match.setPiece &&
+      match.tick % (15 * HZ) === 0) journey.suspend(match)
   if (match.phase !== 'live') {
     whistle()
     dialog('summary')
   }
 }
-let last = performance.now(),
-  debt = 0
+const clock = new MatchClock()
+let last = performance.now()
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000)
   last = now
   gamepad()
-  if (state === 'play') {
-    debt += dt * 60
-    while (debt >= 1 && state === 'play') {
-      step()
-      debt--
-    }
+  if (state === 'journey') {
+    journey.tick(dt,padMove)
     dirty = true
-  } else debt = 0
+  }
+  if (state === 'play') {
+    const steps = clock.advance(dt)
+    for (let n = 0; n < steps && state === 'play'; n++) step()
+    dirty = true
+  } else clock.reset()
   let clip = null
   if (state === 'replay') {
     frame += dt * (demo >= 0 ? 23 : 10)
@@ -814,21 +1065,27 @@ function loop(now) {
       frame %= replay.length
       $('moves').style.setProperty('--pos', frame / replay.length)
     }
-    if (frame >= replay.length) close()
+    // Hold the decision for 2.4 seconds and the outcome for one second.
+    // Only the playback cursor pauses. The recorded match stays untouched.
+    const cursor = Math.floor(frame)
+    const index = lesson ? cursor - clamp(cursor - lesson.index, 0, 24) : cursor
+    if (index >= replay.length + (lesson ? 10 : 0)) close()
     else {
-      clip = replay[Math.floor(frame)]
+      clip = replay[Math.min(index, replay.length - 1)]
+      if (lesson) $('lesson').classList.toggle('decision', clip.tick === lesson.tick)
       dirty = true
     }
   }
   if (noticeTime > 0 && (noticeTime -= dt) <= 0) $('notice').hidden = true
   if (dirty) {
-    update()
+    if (!opt.story) update()
     render(
       match,
       opt,
       clip || match.heldFrame,
       state === 'ready' || (state === 'menu' && back === 'ready'),
       moves[demo],
+      lesson,
     )
     dirty = false
   }
