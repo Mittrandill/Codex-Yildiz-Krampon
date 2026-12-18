@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { selma } from './terzi.js'
 import { starter } from './career.ts'
-import { citizens } from './schedule.ts'
+import { citizens, doorstep } from './schedule.ts'
 import { gait } from './life.ts'
 
 // Walk along the actual lanes. Pause at both ends and retrace the walk.
@@ -143,32 +144,41 @@ export function residents(root, athlete) {
     let update
     const body = new T.Group()
     group.add(body)
-    locals.push((minute, w, time) => {
-      const p = position(minute)
+    locals.push((minute, w, time, answer) => {
+      const p =
+        answer && answer.person === person && person.locate(minute).state === 'home'
+          ? doorstep(answer, w)
+          : position(minute)
       body.visible = !!p && Math.abs(p.x - w.x) < 12 && p.z - w.z < 8 && p.z - w.z > -15
       if (!body.visible) return
-      update ??= athlete(body, 2 + (n % 4), {
-        ...starter,
-        street: true,
-        casual: true,
-        gender,
-        kit,
-        cut: gender ? 0 : (n % 2) + 1,
-        hair: Math.floor(n / 2) % 3,
-        skin: n % 3,
-        face: n % 2,
-        localPants: ['#543f39', '#624558', '#29354a', '#4a4239'][n % 4],
-        role: person?.id === 'sell' ? 'skipper' : undefined,
-        localColor:
-          {
-            farm: '#ae3c23',
-            school: '#5a6993',
-            clinic: '#ffecd0',
-            club: '#155473',
-            beach: gender ? '#f6a72d' : '#c03251',
-            lab: '#d1dfc8',
-          }[person?.id] ?? ['#be512e', '#5a658e', '#515e44', '#e2a242', '#90475e', '#536341'][n % 6],
-      })
+      update ??= athlete(
+        body,
+        2 + (n % 4),
+        person?.id === 'tailor'
+          ? selma
+          : {
+              ...starter,
+              street: true,
+              casual: true,
+              gender,
+              kit,
+              cut: gender ? 0 : (n % 2) + 1,
+              hair: Math.floor(n / 2) % 3,
+              skin: n % 3,
+              face: n % 2,
+              localPants: ['#543f39', '#624558', '#29354a', '#4a4239'][n % 4],
+              role: person?.id === 'sell' ? 'skipper' : undefined,
+              localColor:
+                {
+                  farm: '#ae3c23',
+                  school: '#5a6993',
+                  clinic: '#ffecd0',
+                  club: '#155473',
+                  beach: gender ? '#f6a72d' : '#c03251',
+                  lab: '#d1dfc8',
+                }[person?.id] ?? ['#be512e', '#5a658e', '#515e44', '#e2a242', '#90475e', '#536341'][n % 6],
+            },
+      )
       const speed = p.speed ?? 0
       const face = p.face ?? { x: 0.15 * Math.sin(time + n), z: 1 }
       update(
@@ -178,7 +188,7 @@ export function residents(root, athlete) {
           v: { x: speed * face.x, z: speed * face.z },
           guard: 0,
           walking: true,
-          step: minute * 0.5 * speed * gait + n,
+          step: p.step ?? minute * 0.5 * speed * gait + n,
           portrait: !speed && !p.volley,
           volley: p.volley,
         },
@@ -199,7 +209,7 @@ export function residents(root, athlete) {
         const state = person.locate(t)
         if (state.state === 'home') return null
         if (state.state === 'walk') return state.point
-        if (person.id === 'sell') return null
+        if (person.id === 'sell' || person.id === 'diner' || person.id === 'tailor') return null
         if (person.id === 'beach') {
           const s = person.name === 'Nil' ? -1 : 1
           return {
@@ -221,8 +231,8 @@ export function residents(root, athlete) {
   )
   ball.castShadow = true
   root.add(ball)
-  return (w, minute, time) => {
-    locals.forEach((update) => update(minute, w, time))
+  return (w, minute, time, answer) => {
+    locals.forEach((update) => update(minute, w, time, answer))
     const u = (minute / 2.75) % 2,
       t = u > 1 ? 2 - u : u
     ball.position.set(22.53 + 6.04 * t, 1.51 + 6.92 * t * (1 - t), 1.55)

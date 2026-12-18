@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node serve.mjs",
+    "sokak": "node sokak/build.mjs --serve",
+    "build:sokak": "node sokak/build.mjs",
+    "test:sokak": "node tests/sokak.mjs --roundtrip",
     "build": "node node_modules/typescript/bin/tsc --noEmit --strict --target es2022 --module nodenext --allowImportingTsExtensions src/match.ts src/career.ts src/life.ts src/square.ts src/juggle.ts src/routes.ts src/schedule.ts && node build.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs"

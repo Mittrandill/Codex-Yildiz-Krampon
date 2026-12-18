@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCareer, loadSlot, saveSlot, starter } from '../src/career.ts'
-import { enter, canStand, move, nearby } from '../src/life.ts'
+import { enter, canStand, move, nearby, use } from '../src/life.ts'
 import { playBall, advanceSquare, freeAt } from '../src/square.ts'
 import { homes, houses, oldStreet, venues, visit } from '../src/town.ts'
 import { directions, stops } from '../src/routes.ts'
-import { citizens, address, passerby } from '../src/schedule.ts'
+import { citizens, address, doorstep, knock, passerby } from '../src/schedule.ts'
 
 function outdoors() {
   const c = createCareer(starter, 'town')
@@ -83,7 +83,13 @@ test('Bostan hasadı ve uzak konum kayda girer, iş yerleri fiyat ve saate uyar'
   same.minute = 480
   visit(same, get('wood'))
   assert.equal(same.money, 60)
-  visit(same, get('diner'))
+  Object.assign(same.walk, { x: -25, z: -4.05 })
+  assert.ok(use(same))
+  assert.equal(same.page, 'diner')
+  assert.equal(same.money, 60)
+  move(same, -1.2, 0)
+  assert.equal(nearby(same)?.id, 'soup')
+  assert.ok(use(same))
   assert.equal(same.food, 89)
   assert.equal(same.money, 45)
 })
@@ -96,4 +102,27 @@ test('İş yolundaki komşu selam verir, mesaide ikinci kez sokakta görünmez',
   assert.match(address(gaye.home.id, minute)[0], /Gaye · Yolda/)
   assert.match(address(gaye.home.id, gaye.from)[0], /Gaye · Hastane/)
   assert.notEqual(passerby(point, gaye.from)?.name, 'Gaye')
+})
+
+test('Evdeki komşu kapıya çıkar, iş yolunda ve mesaide kapıda ikinci kez görünmez', () => {
+  const selma = citizens.find((p) => p.id === 'tailor')
+  const { id, spot } = selma.home
+  assert.equal(knock(id, selma.from - 2, spot), undefined)
+  assert.equal(knock(id, selma.from, spot), undefined)
+  for (const direction of [-1, 1]) {
+    const player = { x: spot.x + 0.5 * direction, z: spot.z - 0.58 }
+    const reply = knock(id, 480, player)
+    assert.equal(reply.person.name, 'Selma')
+    assert.equal(doorstep(reply, player), undefined)
+    reply.elapsed = 1.5
+    const p = doorstep(reply, player)
+    assert.ok(canStand(true, p.x, p.z))
+    assert.ok(Math.hypot(p.x - player.x, p.z - player.z) > 1)
+    assert.ok(p.wave > 0)
+    assert.equal(Math.sign(p.face.x), direction)
+    reply.elapsed = 8
+    assert.equal(doorstep(reply, player), undefined)
+  }
+  const clinic = citizens.find((p) => p.id === 'clinic')
+  assert.equal(knock(clinic.home.id, 540, clinic.home.spot).person.name, 'Nadir')
 })

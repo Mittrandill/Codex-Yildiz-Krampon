@@ -1,10 +1,13 @@
+import { askSelma, selmaLine, shirts, tryOn, wear } from './tailor.ts'
+import { shirtPrint } from './career.ts'
+import { hasNote, hasParcel, handeLine, servedToday } from './diner.ts'
 import { atlas } from './chart.js'
 import { district, venues, homes, visit, isOpen } from './town.ts'
-import { address, passerby } from './schedule.ts'
+import { address, doorstep, knock, passerby } from './schedule.ts'
 import { KeepUps } from './juggle.ts'
 import { advanceSquare, canRest, finishRest, playBall, plaza } from './square.ts'
 import { HZ, MatchClock } from './match.ts'
-import { gait, enter, move, nearby, elapse, use, visible, outside, room, town } from './life.ts'
+import { gait, enter, move, nearby, elapse, use, visible, outside, propsFor, isShop } from './life.ts'
 
 const $ = (id) => document.getElementById(id)
 const keys = [
@@ -20,6 +23,13 @@ const keys = [
   'ShiftRight',
 ]
 const labels = {
+  exitTailor: ['Sokağa çık', 'Go outside'],
+  selma: ['Selma ile konuş', 'Talk to Selma'],
+  exitDiner: ['Sokağa çık', 'Go outside'],
+  hande: ['Hande ile konuş', 'Talk to Hande'],
+  soup: ['Otur ve çorba iç · 15 akçe', 'Sit down for soup · 15 coins'],
+  pack: ['Sandviç hazırla', 'Make a sandwich'],
+  recipe: ['Tarif defterini aç', 'Open recipe book'],
   bench: ['Dinlen · 30 dk', 'Rest · 30 min'],
   door: ['Sokağa çık', 'Go outside'],
   home: ['Eve gir', 'Go home'],
@@ -66,9 +76,22 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     $('say').hidden = !text
   }
   const hello = () => (outside(c) ? passerby(c.walk, c.minute + (life.minutePart ?? 0)) : null)
+  function labelFor(p) {
+    if (c.page === 'tailor') {
+      if (p.id === 'selma' && c.restoration === 'found')
+        return tr('Formayı Selma’ya ver', 'Give Selma the shirt')
+      if (p.id === 'heritage' && c.restoration !== 'stitched')
+        return tr('Eski çizime bak', 'Study the sketch')
+      if (shirts[p.id]) return tr(...shirts[p.id]) + tr(' · Dene', ' · Try on')
+    }
+    if (p.id === 'asya' && hasParcel(c)) return tr('Sandviçi Asya’yla paylaş', 'Share with Asya')
+    if (p.id === 'recipe' && hasNote(c)) return tr('Asya’nın notunu oku', 'Read Asya’s note')
+    if (p.id === 'pack' && (hasParcel(c) || servedToday(c))) return tr('Yol sandviçi', 'Travel sandwich')
+    return tr(...labels[p.id])
+  }
   function refresh() {
     const p = nearby(c)
-    $('life').dataset.zone = outside(c) ? 'town' : 'room'
+    $('life').dataset.zone = outside(c) ? 'town' : isShop(c.page) ? c.page : 'room'
     const busy = !!life.gesture || life.overview || playing()
     button.hidden = !p || busy
     kickButton.hidden = !outside(c) || busy
@@ -106,7 +129,7 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
                 : tr(...venue.name) + tr(' · Kapalı', ' · Closed')
               : home
                 ? home.names + tr(' · Kapıyı çal', ' · Knock')
-                : tr(...labels[p.id])
+                : labelFor(p)
     } else {
       delete button.dataset.target
       const person = hello()
@@ -116,7 +139,11 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
       }
     }
     for (const pin of life.pins) {
-      pin.el.hidden = life.overview || !visible(c, pin.id) || (pin.id.startsWith('house') && p !== pin.prop)
+      pin.el.hidden =
+        (busy && (isShop(c.page) || life.gesture === 'share')) ||
+        life.overview ||
+        !visible(c, pin.id) ||
+        (pin.id.startsWith('house') && (p !== pin.prop || pin.id === life.answer?.person.home.id))
       pin.el.classList.toggle('near', !life.overview && p === pin.prop)
     }
     $('lifeClock').textContent = clock(c)
@@ -142,16 +169,22 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
       '  ·  ' +
       c.fish +
       tr(' kefal', ' fish') +
-      (c.oranges ? '  ·  ' + c.oranges + tr(' portakal', ' orange') : '')
+      (c.oranges ? '  ·  ' + c.oranges + tr(' portakal', ' orange') : '') +
+      (hasParcel(c) ? tr('  ·  Sandviç', '  ·  Sandwich') : '') +
+      (c.restoration === 'found' ? tr('  ·  Eski forma', '  ·  Old shirt') : '')
     $('directions').textContent = outside(c)
       ? chart.guide(c.walk) ||
         tr(...district(c.walk)) +
           (c.fixture
             ? tr('   ·   Maç beklemede', '   ·   Match on hold')
             : tr('   ·   Maç 17.30', '   ·   Match 17.30'))
-      : c.walk.night
-        ? tr('Yatak solda   ·   Fırın sağda', 'Bed on left   ·   Oven on right')
-        : tr('← Ayna     ↑ Sokak     Mutfak →', '← Mirror     ↑ Street     Kitchen →')
+      : c.page === 'tailor'
+        ? tr('↖ Selma   ↓ Çıkış   Mahalle ↗', '↖ Selma   ↓ Exit   Classic ↗')
+        : c.page === 'diner'
+          ? tr('↑ Hande    ↓ Çıkış    Tarif defteri ↗', '↑ Hande    ↓ Exit    Recipe book ↗')
+          : c.walk.night
+            ? tr('Yatak solda   ·   Fırın sağda', 'Bed on left   ·   Oven on right')
+            : tr('← Ayna     ↑ Sokak     Mutfak →', '← Mirror     ↑ Street     Kitchen →')
   }
   function start(career) {
     chart.reset()
@@ -179,7 +212,7 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
       beacon: $('ballBeacon'),
     }
     $('pins').replaceChildren()
-    for (const prop of outside(c) ? town : room) {
+    for (const prop of propsFor(c)) {
       if (!prop.id) continue
       const el = document.createElement('i')
       el.dataset.id = prop.id
@@ -190,13 +223,47 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     $('lifeLang').textContent = tr('EN', 'TR')
     $('journey').classList.add('explore')
     hint('')
-    if (intro)
+    if (c.page === 'tailor')
+      hint(
+        c.restoration
+          ? tr(...selmaLine(c))
+          : tr(
+              'Selma · Bu mavi tam sabah vapuru. Askıdan alıp denesene!',
+              'Selma · That blue reminds me of the morning ferry. Try a shirt from the rack!',
+            ),
+        null,
+        4,
+      )
+    else if (c.page === 'diner')
+      hint(
+        hasNote(c)
+          ? tr(
+              'Hande · Asya sağdaki deftere bir şey yazmış.',
+              'Hande · Asya wrote something in the book on the right.',
+            )
+          : tr(
+              'Hande · Hoş geldin! Masaya geç, çorbanı getireyim.',
+              'Hande · Welcome! Take a seat for soup.',
+            ),
+        null,
+        3,
+      )
+    else if (intro)
       hint(
         c.profile.name +
           tr(
             '! Topun odanda. Ben sokaktayım, iki pas yapalım mı?',
             '! Your ball is in your room. Meet me outside for a few passes?',
           ),
+        'asya',
+        6,
+      )
+    else if (morning && c.lunch?.firstShare === c.day - 1)
+      hint(
+        tr(
+          'Dün paylaştığımız sandviç var ya… Hande’nin defterine sana bir not bıraktım.',
+          'Remember our sandwich? I left you a note in Hande’s book.',
+        ),
         'asya',
         6,
       )
@@ -232,11 +299,95 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     if (life) life.speed = 0
   }
   function stop() {
+    $('fitting').hidden = true
+    $('recipeBook').hidden = true
     clear()
     scene.life = life = null
     $('journey').classList.remove('explore')
   }
+  function toggleRecipe() {
+    clear()
+    life.reading = !life.reading
+    $('recipeBook').hidden = !life.reading
+    if (!life.reading) {
+      button.focus({ preventScroll: true })
+      return
+    }
+    hint('')
+    $('recipeTitle').textContent = tr('Yol sandviçi', 'Travel sandwich')
+    $('recipeSource').textContent = tr('Hande’nin defteri', 'Hande’s notebook')
+    $('recipeFish').textContent = tr('1 kefal · İskele', '1 mullet · Pier')
+    $('recipeTomato').textContent = tr('1 domates · Bostan', '1 tomato · Garden')
+    $('recipeMethod').textContent = tr(
+      'Kefali közle. Domatesin suyunu süzdür, ekmeğin içi yolda ıslanmasın. İkiye bölüp kâğıda sar.',
+      'Grill the mullet. Drain the tomato so the bread stays dry. Cut in two and wrap in paper.',
+    )
+    $('recipeNote').textContent = hasNote(c)
+      ? tr(
+          '“Sahaya kadar tek kırıntı düşmedi. Bir dahaki sefere limonu ben getiririm!”  — Asya',
+          '“Not a crumb fell on the way to the pitch. I’ll bring the lemon next time!”  — Asya',
+        )
+      : hasParcel(c)
+        ? tr('Asya meydanda. Yarısını ona götür.', 'Asya is in the square. Take her half.')
+        : servedToday(c)
+          ? tr('İki kişiye yetecek kadar. Yarın yine görüşürüz.', 'Enough for two. See you tomorrow.')
+          : tr(
+              'Malzemeleri getir, tezgâhın sağında birlikte saralım.  — Hande',
+              'Bring both ingredients to the cutting board.  — Hande',
+            )
+    $('closeRecipe').textContent = tr('Defteri kapat', 'Close book')
+    $('closeRecipe').focus({ preventScroll: true })
+  }
+  function openFitting(pattern) {
+    clear()
+    hint('')
+    const profile = tryOn(c, pattern)
+    life.fitting = { profile, angle: 0.08 }
+    const name = tr(...shirts[pattern])
+    $('designName').textContent = name
+    $('printName').textContent = shirtPrint(profile.shirt) + '  ·  ' + profile.number
+    $('wearShirt').textContent = tr('Maçta giy', 'Wear in match')
+    $('leaveFitting').textContent = tr('Vazgeç', 'Cancel')
+    $('turnShirt').textContent = tr('Döndür', 'Turn')
+    $('fitting').hidden = false
+    $('turnShirt').focus({ preventScroll: true })
+  }
+  function closeFitting(confirm) {
+    if (!life?.fitting) return
+    const { pattern } = life.fitting.profile
+    if (confirm && wear(c, pattern)) {
+      save()
+      tone(746, 0.13)
+      hint(tr(...shirts[pattern]) + tr(' · Maç forman hazır.', ' · Your match shirt is ready.'))
+    }
+    $('fitting').hidden = true
+    life.fitting = null
+    clear()
+    refresh()
+    button.focus({ preventScroll: true })
+  }
+  function turn(direction = 1) {
+    if (life?.fitting) life.fitting.angle += direction * Math.PI
+  }
+  $('turnShirt').onclick = () => turn()
+  $('leaveFitting').onclick = () => closeFitting(false)
+  $('wearShirt').onclick = () => closeFitting(true)
+  const fitting = $('fitting')
+  fitting.onpointerdown = (e) => {
+    if (!e.target.closest('button') && life?.fitting && e.isPrimary) {
+      life.fitting.lastX = e.clientX
+      fitting.setPointerCapture(e.pointerId)
+    }
+  }
+  fitting.onpointermove = (e) => {
+    if (life?.fitting && fitting.hasPointerCapture(e.pointerId)) {
+      life.fitting.angle += (e.clientX - life.fitting.lastX) * 0.017
+      life.fitting.lastX = e.clientX
+    }
+  }
   function interact() {
+    if (life?.fitting) return closeFitting(true)
+    if (life?.reading) return toggleRecipe()
     if (!life || life.gesture || life.overview || playing()) return
     const p = nearby(c)
     if (!p) {
@@ -249,10 +400,22 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     if (p.id.startsWith('house')) {
       tone(148, 0.06)
       tone(150, 0.06, 0.14)
-      return hint(tr(...address(p.id, c.minute)), null, 5)
+      const minute = c.minute + (life.minutePart ?? 0)
+      const message = tr(...address(p.id, minute))
+      const answer = knock(p.id, minute, c.walk)
+      if (answer && life.answer?.person !== answer.person) {
+        life.answer = answer
+        refresh()
+      }
+      if (answer?.person.id === 'tailor') {
+        const clue = askSelma(c)
+        save()
+        return hint(message + '  ·  ' + tr(...clue), null, 8)
+      }
+      return hint(message, null, 5)
     }
     const venue = venues.find((v) => v.id === p.id)
-    if (venue) {
+    if (venue && (!isShop(p.id) || !isOpen(venue, c.minute))) {
       hint(tr(...visit(c, venue)), null, 5)
       tone(388, 0.09)
       save()
@@ -276,11 +439,26 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
       refresh()
       return
     }
+    if (c.page === 'tailor' && p.id === 'heritage' && c.restoration !== 'stitched') {
+      hint(tr(...askSelma(c)), null, 6)
+      save()
+      return
+    }
+    const sew = p.id === 'selma' && c.restoration === 'found'
+    const sharing = p.id === 'asya' && hasParcel(c)
     const before = { food: c.food, water: c.water, energy: c.energy }
     if (!use(c)) {
       tone(132, 0.1)
       return hint(
         {
+          soup:
+            c.food >= 100
+              ? tr('Karnın tok.', 'You’re full.')
+              : tr('Çorba için 15 akçe lazım.', 'Soup costs 15 coins.'),
+          pack:
+            hasParcel(c) || servedToday(c)
+              ? tr(...handeLine(c))
+              : tr('Tahtaya 1 kefal ve 1 domates getir.', 'Bring 1 mullet and 1 tomato to the board.'),
           oven:
             c.minute > 1020 && !c.walk.night
               ? tr('Akşam gel.', 'Come back tonight.')
@@ -298,9 +476,62 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
         }[p.id],
       )
     }
+    if (c.page === 'tailor' && shirts[p.id]) return openFitting(p.id)
+    if (p.id === 'selma') {
+      save()
+      if (sew) {
+        if (!reduced()) {
+          life.gesture = 'sew'
+          life.progress = 0
+        }
+        for (let i = 0; i < 5; i++) tone(146 + (i % 2) * 44, 0.042, 0.13 * i)
+        hint(
+          tr(
+            'Selma · Sarı şerit de tamam. Ortadaki formayı bir dene!',
+            'Selma · The gold stripe is on! Try the shirt in the middle.',
+          ),
+          null,
+          6,
+        )
+      } else hint(tr(...selmaLine(c)), null, 6)
+      refresh()
+      return
+    }
+    if (p.id === 'recipe') return toggleRecipe()
+    if (p.id === 'hande') return hint(tr(...handeLine(c)), null, 5)
     save()
+    if (sharing || p.id === 'pack' || p.id === 'soup') {
+      const gain = c.food - before.food
+      const extra = gain ? '  +' + gain + tr(' tokluk', ' food') : ''
+      if (sharing)
+        hint(
+          tr('Yarısı benim mi? Maçtan önce tam zamanında!', 'Half for me? Just in time for the match!') +
+            extra,
+          'asya',
+          4,
+        )
+      else if (p.id === 'pack')
+        hint(
+          tr(
+            'Hande · İki yarım, bir paket. Meydanda Asya’yla paylaş.',
+            'Hande · Two halves, one parcel. Share it with Asya in the square.',
+          ),
+          null,
+          5,
+        )
+      else hint(tr('Hande · Afiyet olsun!', 'Hande · Enjoy!') + extra)
+      tone(588, 0.075)
+      tone(784, 0.1, 0.12)
+      if (!reduced()) {
+        life.gesture = sharing ? 'share' : p.id
+        life.progress = 0
+        life.seat = p.id === 'soup' ? p : null
+      }
+      refresh()
+      return
+    }
     if (p.id === 'ball') tone(124, 0.11, 0, 0.08, 51)
-    else if (p.id === 'door' || p.id === 'home') {
+    else if (['door', 'home', 'diner', 'exitDiner', 'tailor', 'exitTailor'].includes(p.id)) {
       tone(370, 0.058, 0, 0.036, 98)
       tone(127, 0.12, 0.13, 0.046, 63)
     } else if (p.id === 'table') {
@@ -310,7 +541,11 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
       for (let j = 0; j < 5; j++) tone(340 + 68 * j, 0.083, 0.07 * j, 0.024, 860 + j * 80)
     } else tone(388, 0.09)
     if (p.id === 'mirror') return mirror()
-    if (['door', 'home', 'bed', 'asya', 'pitch', 'pier'].includes(p.id)) {
+    if (
+      ['door', 'home', 'bed', 'asya', 'pitch', 'pier', 'diner', 'exitDiner', 'tailor', 'exitTailor'].includes(
+        p.id,
+      )
+    ) {
       show()
       if (p.id === 'door' && !c.fixture)
         hint(
@@ -478,6 +713,15 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
   }
   function key(code, down) {
     if (!life) return false
+    if (life.fitting) {
+      if (down) {
+        if (code === 'KeyE') closeFitting(true)
+        if (['ArrowRight', 'KeyD'].includes(code)) turn(1)
+        if (['ArrowLeft', 'KeyA'].includes(code)) turn(-1)
+      }
+      return keys.includes(code) || code === 'KeyM' || code === 'KeyE'
+    }
+    if (life.reading && !['KeyE', 'Space'].includes(code)) return keys.includes(code) || code === 'KeyM'
     if (code === 'KeyM') {
       if (down) toggleMap()
       return true
@@ -497,7 +741,21 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     return true
   }
   function tick(dt, pad) {
-    if (!life || life.overview) return
+    if (!life || life.overview || life.reading) return
+    if (life.fitting) {
+      life.fitting.angle += pad.x * dt * 3.2
+      return
+    }
+    if (life.answer) {
+      life.answer.elapsed += dt
+      if (
+        life.answer.elapsed >= 7.23 ||
+        life.answer.person.locate(c.minute + (life.minutePart ?? 0)).state !== 'home'
+      ) {
+        life.answer = null
+        refresh()
+      }
+    }
     if (timer > 0 && (timer -= dt) <= 0) $('say').hidden = true
     const goal = playing() || life.chain.result > 0 ? 1 : 0
     life.focus = reduced()
@@ -529,9 +787,11 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     }
     if (life.gesture) {
       life.speed = 0
-      life.progress += dt / (life.gesture === 'table' ? 1.12 : 0.7)
+      life.progress +=
+        dt / ({ table: 1.12, soup: 2.2, pack: 1.4, share: 1.5, sew: 1.65 }[life.gesture] ?? 0.7)
       if (life.progress >= 1) {
         life.gesture = null
+        life.seat = null
         refresh()
       }
       return
@@ -542,6 +802,13 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     const len = Math.hypot(dx, dz)
     const speed = (down('ShiftLeft', 'ShiftRight') ? 4.8 : 3) / Math.max(1, len)
     const count = steps.advance(dt)
+    if (life.answer && life.answer.elapsed < 1.5 && len <= 0.05) {
+      const other = doorstep(life.answer, c.walk)
+      if (other) {
+        const delta = Math.atan2(other.x - c.walk.x, other.z - c.walk.z) - c.walk.yaw
+        c.walk.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-10 * dt))
+      }
+    }
     let dist = 0
     for (let i = 0; i < count; i++) {
       dist += move(c, (dx * speed) / HZ, (dz * speed) / HZ)
@@ -620,6 +887,7 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     }
   }
   kickButton.onclick = kick
+  $('closeRecipe').onclick = toggleRecipe
   button.onclick = interact
   return {
     start,
@@ -629,6 +897,8 @@ export function explore({ scene, tr, day, clock, save, show, mirror, tone, reduc
     kick,
     juggle,
     toggleMap,
+    toggleRecipe,
+    closeFitting,
     interact,
     blur() {
       if (life) {

@@ -10,7 +10,9 @@ export const starter = {
   name: 'Deniz', shirt: 'DENİZ', number: 10, gender: 0, foot: 0, style: 0,
   skin: 1, hair: 0, eyes: 0, cut: 0, face: 0, brows: 0, nose: 0, freckles: 0, band: 0, kit: 0,
 }
-export type Profile = typeof starter
+export const patterns = ['classic', 'ferry', 'pine', 'heritage'] as const
+export type Pattern = (typeof patterns)[number]
+export type Profile = typeof starter & { pattern?: Pattern, casualKit?: number }
 const segments = new Intl.Segmenter('tr', { granularity: 'grapheme' })
 export const clean = (s: string) => s.normalize('NFC').trim().replace(/\s+/gu, ' ')
 const letters = (s: string) => [...segments.segment(clean(s))].map((part) => part.segment)
@@ -21,6 +23,8 @@ export function validName(s: string) {
 }
 export function validProfile(p: Profile) {
   if (!p || !validName(p.name) || !validName(p.shirt)) return false
+  if (p.casualKit !== undefined && (!Number.isInteger(p.casualKit) || !looks.kit[p.casualKit])) return false
+  if (p.pattern !== undefined && !patterns.includes(p.pattern)) return false
   if (!Number.isInteger(p.number) || p.number < 1 || p.number > 99 || [7, 8].includes(p.number)) return false
   const counts = {
     gender: 2, foot: 2, style: 3, cut: 3, face: 2, brows: 2, nose: 2, freckles: 2, band: 3,
@@ -32,7 +36,7 @@ export function validProfile(p: Profile) {
   })
 }
 
-const places = ['window', 'breakfast', 'street', 'square', 'pier', 'home', 'teams', 'match', 'evening', 'morning', 'finish'] as const
+const places = ['window', 'breakfast', 'street', 'square', 'diner', 'tailor', 'pier', 'home', 'teams', 'match', 'evening', 'morning', 'finish'] as const
 type Page = (typeof places)[number]
 type Report = {
   day: number
@@ -63,6 +67,8 @@ export function createCareer(profile: Profile, id: string) {
     page: 'window' as Page, day: 1, minute: 480, energy: 70, food: 54, water: 70, load: 0,
     money: 60, fish: 0, tomatoes: 1, oranges: 0, juggleBest: 0, passes: 0, missed: 0, invited: false, history: [] as Report[],
     walk: null as Walk | null,
+    restoration: null as 'asked' | 'found' | 'stitched' | null,
+    lunch: null as { packed: boolean; firstShare: number } | null,
     fixture: null as string | null,
   }
 }

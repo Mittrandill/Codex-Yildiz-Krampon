@@ -1,3 +1,5 @@
+import { tailorShop } from './terzi.js'
+import { lokanta, makeSandwich } from './lokanta.js'
 import { residents } from './residents.js'
 import { harbor } from './harbor.js'
 import { aim } from './square.ts'
@@ -405,6 +407,30 @@ export function createVillage(renderer, athlete, football) {
   sun.shadow.normalBias = 0.018
   sun.shadow.bias = -0.0003
   world.add(sky, sun, sun.target)
+  const diner = group(world),
+    shop = group(world)
+  let dining,
+    tailor,
+    trying = false
+  const customer = group(world)
+  const bowl = group(diner)
+  const dish = workshop(bowl)
+  dish.pot(cream, 0, 0.058, 0, 0.166, 0.133, 0.097)
+  dish.ring(blue, 0, 0.124, 0, 0.162, 0.012)
+  dish.pot('#ef972d', 0, 0.128, 0, 0.149, 0.008)
+  for (let i = 0; i < 9; i++)
+    dish.oval(
+      i % 2 ? '#678337' : cream,
+      0.088 * Math.sin(i * 2.4),
+      0.133,
+      0.09 * Math.cos(i * 2.4),
+      0.014,
+      0.008,
+      0.012,
+    )
+  dish.finish()
+  const mine = makeSandwich(world, workshop),
+    hers = makeSandwich(world, workshop)
   const inside = group(world),
     street = group(world)
   const { food, lighting } = interior(inside)
@@ -441,6 +467,9 @@ export function createVillage(renderer, athlete, football) {
   let village, locals, asya, deniz, grocer, player, profile
   return ({ life, time }) => {
     const { c, speed, step, gesture, progress } = life
+    const eating = c.page === 'diner',
+      tailoring = c.page === 'tailor',
+      fitting = life.fitting
     const open = outside(c),
       w = c.walk
     const camera = open ? promenade : roomCamera
@@ -461,12 +490,19 @@ export function createVillage(renderer, athlete, football) {
       deniz = athlete(skipper, 4, { ...local, role: 'skipper', gender: 1, face: 1, brows: 1 })
       grocer = athlete(vendor, 3, { ...local, role: 'vendor', hair: 0, eyes: 1, skin: 1 })
     }
-    if (profile !== c.profile) {
+    const outfit = fitting?.profile ?? c.profile
+    if (profile !== outfit || trying !== !!fitting) {
       player?.dispose()
-      profile = c.profile
-      player = athlete(world, 0, { ...profile, casual: true, street: true })
+      profile = outfit
+      trying = !!fitting
+      player = athlete(customer, 0, fitting ? profile : { ...profile, casual: true, street: true })
     }
-    inside.visible = !open
+    if (eating && !dining) dining = lokanta(diner, workshop, athlete)
+    diner.visible = eating
+    if (tailoring && !tailor) tailor = tailorShop(shop, workshop, athlete, boards, kilim)
+    shop.visible = tailoring
+    inside.visible = !open && !eating && !tailoring
+    mine.visible = hers.visible = false
     street.visible = open
     world.background = new T.Color(open ? '#387a77' : '#392627')
     const dusk = w.night
@@ -474,13 +510,50 @@ export function createVillage(renderer, athlete, football) {
     sky.groundColor.set(dusk ? '#c8876a' : open ? '#f3ccb2' : '#e2b590')
     sky.intensity = dusk ? 1.04 : 1.68
     sun.color.set(dusk ? '#ffaa6a' : '#ffdfab')
-    sun.position.set(dusk ? 6 : -9 + (16 * (c.minute - 480)) / 570, open ? 12 : 14, open ? 9 : -9)
+    sun.position.set(
+      dusk ? 6 : -9 + (16 * (c.minute - 480)) / 570,
+      open ? 12 : 14,
+      open ? 9 : eating || tailoring ? 6 : -9,
+    )
     sun.target.position.set(open ? w.x : 0, 0, open ? w.z : 0)
     sun.position.add(sun.target.position)
     sun.intensity = dusk ? 1.57 : 2.32
+    customer.position.y = fitting ? 0.235 : 0
+    if (tailoring) tailor(life, time)
+    if (fitting) {
+      // Move in to the actual curtained platform, keeping the player's
+      // saved walking position and casual outfit untouched during a fitting.
+      const aspect = innerWidth / innerHeight,
+        height = Math.max(innerHeight < 510 ? 2.63 : 2.42, 1.1 / aspect)
+      const width = height * aspect,
+        angle = fitting.angle
+      camera.position.set(0, 2.64, 12)
+      camera.lookAt(0, 1.056, -2.148)
+      Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 })
+      camera.updateProjectionMatrix()
+      sun.position.set(-5, 6, 10)
+      sky.intensity = 1.95
+      player(
+        {
+          x: 0,
+          z: -2.068,
+          face: { x: Math.sin(angle), z: Math.cos(angle) },
+          v: { x: 0, z: 0 },
+          step: 0,
+          guard: 0,
+          portrait: true,
+        },
+        time * 60,
+        0,
+        null,
+      )
+      renderer.setViewport(0, 0, innerWidth, innerHeight)
+      renderer.render(world, camera)
+      return
+    }
     if (open) {
       village.update(w, time, life.overview, life.bench, life.chain.height)
-      locals(w, c.minute + (life.minutePart ?? 0), time)
+      locals(w, c.minute + (life.minutePart ?? 0), time, life.answer)
       const b = w.square.ball
       streetBall.ball.visible = !!b
       arrow.visible =
@@ -521,8 +594,11 @@ export function createVillage(renderer, athlete, football) {
       if (skipper.visible) tend(deniz, stall.x, stall.z + 0.286, -1)
       const focus = b?.state === 'kicked' ? b : w
       const a = Math.atan2(focus.x - asyaPos.x, focus.z - asyaPos.z)
-      asya(
+      const second = asya(
         {
+          walking: gesture === 'share',
+          gesture: gesture === 'share' ? 'share' : null,
+          progress,
           x: asyaPos.x,
           z: asyaPos.z,
           face: { x: Math.sin(a), z: Math.cos(a) },
@@ -536,7 +612,14 @@ export function createVillage(renderer, athlete, football) {
         b?.state === 'asya' ? time * 60 + 111 - b.ticks * 2 : 0,
         null,
       )
-    } else {
+      if (second && gesture === 'share') {
+        hers.visible = progress > 0.15 && progress < 0.72
+        hers.position.copy(second)
+        hers.rotation.y = a
+      }
+    } else if (eating) {
+      dining(life, time)
+    } else if (!tailoring) {
       lighting(dusk)
       food.visible = visible(c, 'table') || (gesture === 'table' && progress < 0.53)
       ball.visible = visible(c, 'ball') || gesture === 'ball'
@@ -548,13 +631,17 @@ export function createVillage(renderer, athlete, football) {
       )
       ball.rotation.x = t * 7
     }
-    const rest = life.bench
+    const rest = life.seat ?? life.bench
     const sit = rest ? Math.min(1, life.progress * 6, (1 - life.progress) * 6) : 0
-    const face = rest ? { x: 0, z: 1 } : { x: Math.sin(w.yaw), z: Math.cos(w.yaw) }
+    const face = life.seat
+      ? { x: Math.sign(rest.x), z: 0 }
+      : rest
+        ? { x: 0, z: 1 }
+        : { x: Math.sin(w.yaw), z: Math.cos(w.yaw) }
     const grip = player(
       {
         x: rest ? T.MathUtils.lerp(w.x, rest.x, sit) : w.x,
-        z: rest ? T.MathUtils.lerp(w.z, rest.z + 0.095, sit) : w.z,
+        z: rest ? T.MathUtils.lerp(w.z, rest.z + (life.seat ? 0 : 0.095), sit) : w.z,
         sit,
         streetKick: life.kick / 0.26,
         juggle: life.chain,
@@ -564,7 +651,7 @@ export function createVillage(renderer, athlete, football) {
         touchDistance: Math.hypot(start.x - w.x, start.z - w.z),
         step,
         guard: 0,
-        gesture: rest ? null : gesture,
+        gesture: life.bench ? null : gesture,
         progress,
       },
       time * 60,
@@ -573,14 +660,30 @@ export function createVillage(renderer, athlete, football) {
     )
     bite.visible = gesture === 'table' && progress > 0.07 && progress < 0.56
     glass.visible = gesture === 'water' && progress > 0.07 && progress < 0.94
-    if (grip) {
+    bowl.visible = !!life.seat && gesture === 'soup' && progress > 0.1 && progress < 0.9
+    if (grip && gesture === 'soup') {
+      const lift = Math.max(0, Math.min(1, (progress - 0.2) * 9, (0.8 - progress) * 9))
+      bowl.position.set(rest.x + face.x * 0.818, 0.87, rest.z).lerp(grip, lift)
+    } else if (grip && gesture === 'share') {
+      mine.visible = progress > 0.1 && progress < 0.72
+      mine.position.copy(grip)
+      mine.rotation.y = w.yaw
+    } else if (grip) {
       const item = gesture === 'water' ? glass : bite
       item.position.copy(grip)
       item.rotation.set(-0.8 * Math.sin(progress * pi), w.yaw, 0)
     }
     const aspect = innerWidth / innerHeight
     if (open) village.camera(camera, w, life.focus)
-    else {
+    else if (eating || tailoring) {
+      const height = Math.min(9.1, Math.max(7.31, 12.7 / aspect))
+      const width = height * aspect
+      const bound = Math.max(0, 5.93 - width * 0.49)
+      const cx = T.MathUtils.clamp(w.x, -bound, bound)
+      camera.position.set(cx, 13.6, 18)
+      camera.lookAt(cx, 0.94, -0.17)
+      Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 })
+    } else {
       const height = Math.min(9.02, Math.max(7.85, 13.2 / aspect))
       const width = height * aspect
       const bound = Math.max(0, 5.85 - width * 0.486)

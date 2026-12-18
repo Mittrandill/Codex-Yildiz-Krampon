@@ -126,6 +126,8 @@ export function createJourney({ exit, launch, tone, passKey, townKey, reduced })
       add(details, 'small', day(saved) + ' ' + clock(saved) + '  ·  ' + saved.money + ' ' + tr('akçe', 'coins'))
       const next = saved.page === 'finish' ? tr('Hafta tamamlandı', 'Week complete') :
         saved.page === 'evening' ? tr('Ev · Uyku', 'Home · Sleep') :
+        saved.page === 'tailor' ? tr('Selma’nın atölyesi','Selma’s tailor shop') :
+        saved.page === 'diner' ? tr('Hande’nin lokantası','Hande’s diner') :
         saved.page === 'match' ? tr('Maça devam et', 'Continue match') :
         saved.fixture ? tr('Maç beklemede', 'Match on hold') : tr('Maç 18.00', 'Match at 18.00')
       add(details, 'small', next)
@@ -201,6 +203,7 @@ export function createJourney({ exit, launch, tone, passKey, townKey, reduced })
       items.forEach((value, i) => {
         const b = button(wrap, colors ? '' : value, () => {
           draft[key] = i
+          if (key === 'kit') delete draft.casualKit
           for (const item of wrap.children) item.setAttribute('aria-pressed', item === b)
           if (key === 'style') $('suggestion').textContent = advice()
           if (key === 'cut' && i === 1) setAngle(1)
@@ -460,6 +463,8 @@ export function createJourney({ exit, launch, tone, passKey, townKey, reduced })
     } else if (fishing) fish(dt)
   }
   function back() {
+    if(scene.life?.fitting)return walk.closeFitting(false)
+    if(scene.life?.reading)return walk.toggleRecipe()
     if(scene.life?.overview)return walk.toggleMap()
     walk.blur()
     nextPass = throwing = false

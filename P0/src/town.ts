@@ -1,3 +1,4 @@
+import { collectShirt } from './tailor.ts'
 import type { Career } from './career.ts'
 
 // Metres, north is -Z. A facade's z is its front doorstep, not its centre.
@@ -258,11 +259,11 @@ export const venues = [
   place('clinic', ['Hastane', 'Hospital'], ['Gaye’ye görün', 'See Gaye'], 540, 1020),
   place('boots', ['Kramponcu', 'Boot shop'], ['Ulaş ile konuş', 'Talk to Ulaş'], 600, 1140),
   place('bikes', ['Bisikletçi', 'Cycles'], ['İpek ile konuş', 'Talk to İpek'], 540, 1080),
-  place('tailor', ['Terzi', 'Tailor'], ['Selma ile konuş', 'Talk to Selma'], 600, 1080),
+  place('tailor', ['Terzi', 'Tailor'], ['Terziye gir', 'Enter tailor’s shop'], 600, 1080),
   place('radio', ['Radyo Kahvesi', 'Radio café'], ['Maç yayınını dinle', 'Listen to the radio'], 480, 1200),
   place('wood', ['Marangoz', 'Carpenter'], ['Musa’ya yardım et', 'Help Musa'], 540, 1080),
   place('lab', ['Laboratuvar', 'Lab'], ['Nadir ile konuş', 'Talk to Nadir'], 600, 1080),
-  place('diner', ['Lokanta', 'Kitchen'], ['Çorba iç · 15 akçe', 'Have soup · 15 coins'], 480, 1260),
+  place('diner', ['Lokanta', 'Diner'], ['Lokantaya gir', 'Enter diner'], 480, 1260),
   place('bus', ['Durak', 'Bus stop'], ['Tarifeye bak', 'Check timetable'], 0, 1440, -36, 1.88),
   place('beach', ['Plaj', 'Beach'], ['Nil ile konuş', 'Talk to Nil'], 480, 1080, 23, 1.5),
   place('light', ['Fener', 'Lighthouse'], ['Fener defterini oku', 'Read the logbook'], 0, 1440, 37.28, 1.38),
@@ -339,11 +340,7 @@ export function visit(c: Career, v: (typeof venues)[number]): Pair {
       daily.push(id)
       return ['Feriha · İkisi de dalında kızardı. +2 domates', 'Feriha · Both vine-ripened. +2 tomatoes']
     case 'diner':
-      if (c.food === 100 || c.money < 15)
-        return c.food === 100 ? ['Karnın tok.', 'Already full.'] : ['15 akçe lazım.', 'You need 15 coins.']
-      c.money -= 15
-      c.food = Math.min(100, c.food + 35)
-      return ['Hande · Afiyet olsun! Tokluk ' + c.food, 'Hande · Enjoy! Food ' + c.food]
+      return ['Hande içeride. Çorba masada servis edilir.', 'Hande is inside. Soup is served at the table.']
     case 'gym':
       c.energy = Math.min(100, c.energy + 10)
       daily.push(id)
@@ -383,15 +380,18 @@ export function visit(c: Career, v: (typeof venues)[number]): Pair {
         'Derya · Summer school ends at 14.30. See you at the pitch!',
       ]
     case 'boots':
+      if (c.restoration === 'asked' || c.restoration === 'found') return collectShirt(c)
+      if (c.restoration === 'stitched')
+        return [
+          'Ulaş · Selma o sarı şeridi tutturmuş. Eskiden de güneşte böyle parlardı.',
+          'Ulaş · Selma got the gold stripe right. It used to shine just like that.',
+        ]
       return [
         'Ulaş · Pas gelirken çıkmak istediğin yöne dön.',
         'Ulaş · Turn toward your next run as the pass arrives.',
       ]
     case 'tailor':
-      return [
-        'Selma · ' + c.profile.number + ' numaralı formanın dikişleri sağlam.',
-        'Selma · The seams on number ' + c.profile.number + ' are holding up.',
-      ]
+      return ['Selma içeride, dikiş makinesinin başında.', 'Selma is at the sewing machine inside.']
     case 'bikes':
       return [
         'İpek · Bostana gitmek için bu sokağın sonundan sağa sap.',

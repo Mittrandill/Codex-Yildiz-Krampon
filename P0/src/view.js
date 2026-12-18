@@ -184,14 +184,20 @@ export function createAthlete(scene, id, profile = null) {
         ? new T.Vector3(ball.x, ball.y + ballLift, ball.z)
         : null
     pose(m, tick, body, head, arms, legs, target)
-    if (p.walking) {
+    if (p.walking && profile?.streetWear) {
+      profile.streetWear.walk({ body, head, arms, legs, p, tick, speed })
+    } else if (p.walking) {
       const lift = p.gesture ? Math.sin(Math.PI * p.progress) : 0
-      const sip = ['table', 'water'].includes(p.gesture)
+      const sip = ['table', 'water', 'share'].includes(p.gesture)
       const tap = p.gesture === 'ball'
       // During stance the ankle travels back by exactly the distance covered.
       // Solve hip and knee from the same phase, so the sole stays on the floor.
       const reach = (Math.asin(Math.sin(p.step)) / gait) * moving
       body.position.y = 0.104 + Math.sqrt(0.651 ** 2 - reach ** 2)
+      // Project the street's height gradient onto the foot's forward and lateral axes.
+      const along = (p.incline ?? 0) * p.face.z
+      const across = -(p.incline ?? 0) * p.face.x
+      body.position.y -= Math.abs(along * reach) + Math.abs(across) * 0.089
       body.rotation.y = 0
       body.rotation.x = 0.012 + moving * 0.098 + (sip ? 0.06 : tap ? 0.13 : 0.32) * lift
       head.rotation.x = (profile?.street ? -0.143 : -0.02) - moving * 0.04 + (sip ? -0.29 : 0.24) * lift
@@ -203,17 +209,26 @@ export function createAthlete(scene, id, profile = null) {
         const swingFoot = side * Math.cos(p.step) < 0
         const height = swingFoot ? 0.135 * moving * Math.cos(p.step) ** 2 : 0
         const ahead = -side * (swingFoot ? (Math.sin(reach * gait) * pi) / (2 * gait) : reach)
-        const drop = body.position.y - 0.104 - height
+        const drop = body.position.y - 0.104 - height - along * ahead - across * thigh.position.x
         const a = -calf.position.y,
           b = -foot.position.y,
           r = Math.hypot(ahead, drop)
         const angle = Math.acos(clamp((a * a + r * r - b * b) / (2 * a * r), -1, 1))
         thigh.rotation.x = -Math.atan2(ahead, drop) - angle - body.rotation.x
         calf.rotation.x = Math.acos(clamp((r * r - a * a - b * b) / (2 * a * b), -1, 1))
-        foot.rotation.x = -body.rotation.x - thigh.rotation.x - calf.rotation.x + height * 2.1
+        foot.rotation.x =
+          -body.rotation.x - thigh.rotation.x - calf.rotation.x + height * 2.1 - Math.atan(along)
+        foot.rotation.z = Math.atan(across)
         arm.rotation.x = -stride * 0.47 + 0.085
         arm.rotation.z = side * (0.105 + moving * 0.058)
         fore.rotation.x = -0.22 - moving * 0.36
+        if (p.idle) {
+          const breath = Math.sin(tick * 0.043)
+          arm.rotation.z += side * p.idle * (0.066 + 0.018 * breath)
+          fore.rotation.x -= p.idle * (0.18 + 0.048 * breath)
+          body.rotation.z = p.idle * (0.032 + 0.011 * breath)
+          head.rotation.y = p.idle * 0.22 * Math.sin(tick * 0.018)
+        }
         if (tap && j) thigh.rotation.x -= 0.85 * lift
         else if (!tap && j) {
           arm.rotation.x -= lift * (sip ? 1.18 : 1.36)
@@ -225,6 +240,13 @@ export function createAthlete(scene, id, profile = null) {
         groundStrike(body, legs[1], new T.Vector3(0, 0.178, p.touchDistance), (p.progress - 0.32) * 19)
       }
       if (sip) return arms[1].fore.localToWorld(new T.Vector3(0, -0.284, 0.027))
+    }
+    if (p.wave) {
+      const { arm, fore } = arms[1]
+      arm.rotation.z += 0.93 * p.wave
+      arm.rotation.x -= 0.47 * p.wave
+      fore.rotation.z = p.wave * (1.76 + 0.28 * Math.sin(tick * 0.18))
+      fore.rotation.x -= 0.22 * p.wave
     }
     if (p.juggle?.active) {
       const j = p.juggle
@@ -261,6 +283,20 @@ export function createAthlete(scene, id, profile = null) {
         fore.rotation.set(-1.19 * t, 0, -side * 0.3 * t)
       }
     }
+    if (p.gesture === 'soup') {
+      const lift = Math.sin(Math.PI * clamp((p.progress - 0.22) / 0.56, 0, 1))
+      head.rotation.x += 0.27 - 0.37 * lift
+      body.rotation.x += 0.055 * (1 - lift)
+      for (const [j, { arm, fore }] of arms.entries()) {
+        const side = j ? 1 : -1
+        arm.rotation.x -= 0.47 * p.sit
+        fore.rotation.x -= 1.15 * lift
+        fore.rotation.z = -side * (0.34 + 0.21 * lift) * p.sit
+      }
+      return arms[1].fore
+        .localToWorld(new T.Vector3(0, -0.26, 0.025))
+        .lerp(arms[0].fore.localToWorld(new T.Vector3(0, -0.26, 0.025)), 0.5)
+    }
     if (p.streetKick) {
       const k = p.streetKick
       const { thigh, calf, foot } = legs[1]
@@ -277,9 +313,10 @@ export function createAthlete(scene, id, profile = null) {
   }
   return { obj, body, head, legs, update }
 }
-function athlete(scene, id, profile = null) {
+export function athlete(scene, id, profile = null) {
   const { obj, body, update } = createAthlete(scene, id, profile)
   const disk = shadow(obj, 1.08)
+  update.groundShadow = disk
   const number = new T.Mesh(
     new T.PlaneGeometry(profile ? 0.285 : 0.22, profile ? 0.29 : 0.24, 16, 1),
     new T.MeshBasicMaterial({
@@ -307,6 +344,8 @@ function athlete(scene, id, profile = null) {
   number.scale.set(0.769, 1, 0.735)
   number.position.set(0, 0.323, -0.114)
   number.visible = !profile?.casual
+  if (profile?.streetWear && !profile.casual)
+    profile.streetWear.print(number, shirtPrint(profile.shirt), profile.number)
   body.add(number)
   update.dispose = () => {
     obj.removeFromParent()
@@ -390,7 +429,7 @@ function ballGeometry() {
   return g
 }
 let panels
-function football(scene) {
+export function football(scene) {
   panels ??= ballGeometry()
   const ball = joint(scene)
   const leather = new T.Mesh(panels, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.71 }))

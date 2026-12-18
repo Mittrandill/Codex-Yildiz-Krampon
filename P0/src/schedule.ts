@@ -1,6 +1,6 @@
 import { homes, hours, venues, type Pair, type Point } from './town.ts'
 import { directions, stops } from './routes.ts'
-import { canStand } from './life.ts'
+import { canStand, gait } from './life.ts'
 
 const pace = 0.65 // metres per in-game minute
 const workers = homes.flatMap((home) =>
@@ -73,6 +73,38 @@ export const citizens = workers.map((w) => {
   }
   return { ...w, locate }
 })
+
+// A knock is a short visit on the doorstep. The usual commute takes
+// precedence if this resident has to leave while the visitor is still here.
+export function knock(id: string, minute: number, visitor: Point) {
+  const person = citizens.find((p) => p.home.id === id && p.locate(minute).state === 'home')
+  if (!person) return
+  return { person, side: visitor.x < person.home.spot.x ? 1 : -1, elapsed: 0 }
+}
+
+export function doorstep(reply: NonNullable<ReturnType<typeof knock>>, visitor: Point) {
+  const { person, side, elapsed } = reply
+  const door = person.home.spot
+  const t = elapsed - 0.23
+  if (t < 0 || t >= 7) return
+  const progress = Math.min(1, t / 0.64, (7 - t) / 0.64)
+  const sign = door.id === 'house1' ? -1 : 1
+  const x = door.x + side * (0.38 + 0.57 * progress),
+    z = door.z + sign * (0.16 + 0.72 * progress)
+  const reverse = t > 6.36 ? -1 : 1
+  const moving = progress < 1
+  const dx = moving ? side * 0.57 * reverse : visitor.x - x
+  const dz = moving ? sign * 0.72 * reverse : visitor.z - z
+  const length = Math.hypot(dx, dz) || 1
+  return {
+    x,
+    z,
+    face: { x: dx / length, z: dz / length },
+    speed: moving ? 1.43 : 0,
+    step: (reverse === 1 ? progress : 2 - progress) * 0.92 * gait,
+    wave: Math.max(0, Math.min(1, (t - 0.64) * 3.5, (2.54 - t) * 3.5)),
+  }
+}
 
 export function address(id: string, minute: number): Pair {
   const occupants = citizens.filter((w) => w.home.id === id)

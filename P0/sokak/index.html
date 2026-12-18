@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <title>Yelburnu • Yıldız Krampon</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face {
+        font-family: Nunito;
+        font-weight: 200 1000;
+        src: url(data:font/woff2;base64,@font@);
+      }
+      @font-face {
+        font-family: Nunito;
+        font-weight: 200 1000;
+        src: url(data:font/woff2;base64,@ext@);
+        unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1EFF;
+      }
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #245b68;
+        color: #fff9e8;
+        font:
+          800 14px Nunito,
+          sans-serif;
+      }
+      #view,
+      #hud,
+      #shade {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #hud,
+      #shade {
+        pointer-events: none;
+      }
+      #shade {
+        background:
+          linear-gradient(180deg, #12334349, transparent 19%, transparent 74%, #0f1f253b),
+          radial-gradient(ellipse at center, transparent 54%, #2c18221d);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        position: absolute;
+        top: 25px;
+        left: 29px;
+        gap: 12px;
+        filter: drop-shadow(0 2px 5px #17242d93);
+      }
+      header svg {
+        width: 55px;
+        color: #ffce61;
+      }
+      h1 {
+        font:
+          bold italic 40px/1 Georgia,
+          serif;
+        margin: 0;
+        letter-spacing: -1.7px;
+      }
+      #place {
+        text-transform: uppercase;
+        font-size: 11px;
+        letter-spacing: 2.1px;
+        margin: 6px 0 0 3px;
+        font-weight: 950;
+      }
+      nav {
+        position: absolute;
+        display: flex;
+        gap: 9px;
+        right: 27px;
+        top: 27px;
+      }
+      button,
+      #info,
+      #tips,
+      #record {
+        color: inherit;
+        background: #102c34ac;
+        backdrop-filter: blur(10px);
+        border: 1px solid #fff6d750;
+        box-shadow: 0 2px 8px #1112;
+        text-shadow: 0 1px 2px #0b2538a6;
+      }
+      button {
+        pointer-events: auto;
+        cursor: pointer;
+        border-radius: 100%;
+        width: 45px;
+        height: 45px;
+        display: grid;
+        place-items: center;
+        font: inherit;
+      }
+      button:hover,
+      button[aria-pressed='true'] {
+        background: #345654df;
+        border-color: #ffe5a3;
+      }
+      button:active {
+        transform: scale(0.94);
+      }
+      button svg {
+        width: 21px;
+        height: 21px;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #tips,
+      #info,
+      #record {
+        text-align: center;
+        position: absolute;
+        bottom: 25px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 9px 15px;
+        border-radius: 28px;
+        font-size: 13px;
+        white-space: nowrap;
+        transition: opacity 0.45s;
+      }
+      #tips {
+        display: flex;
+        gap: 17px;
+        align-items: center;
+      }
+      kbd {
+        font:
+          900 11px Nunito,
+          sans-serif;
+        background: #fff8df22;
+        border: 1px solid #fff7e985;
+        box-shadow: 0 1px #fff8df88;
+        border-radius: 5px;
+        padding: 2px 5px;
+        margin-right: 4px;
+      }
+      #distance {
+        position: absolute;
+        right: 28px;
+        bottom: 24px;
+        text-align: center;
+        font-size: 12px;
+        text-shadow: 1px 2px 4px #192721;
+        letter-spacing: 0.15px;
+      }
+      #compass {
+        width: 122px;
+        height: 122px;
+        display: block;
+        filter: drop-shadow(0 3px 5px #10252d7d);
+        margin-bottom: 4px;
+      }
+      #info {
+        bottom: auto;
+        top: 112px;
+        font-size: 15px;
+        white-space: normal;
+        width: max-content;
+        max-width: 90vw;
+        line-height: 1.6;
+        padding: 9px 20px;
+      }
+      #record {
+        min-width: 165px;
+        bottom: 85px;
+        font-size: 16px;
+        border: 2px solid #fff3d261;
+      }
+      #record.ok {
+        background: #145940d9;
+        border-color: #93ffb0;
+      }
+      #record i {
+        display: block;
+        height: 4px;
+        background: #ffce61;
+        border-radius: 4px;
+      }
+      #cover {
+        display: grid;
+        place-content: center;
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(#265f73, #123a43);
+        transition: opacity 0.35s;
+        text-align: center;
+        pointer-events: none;
+      }
+      #cover p {
+        letter-spacing: 1.3px;
+        font-size: 12px;
+      }
+      #stick,
+      #ball {
+        display: none;
+      }
+      #stick {
+        border: 1px solid #fff9;
+        pointer-events: auto;
+        position: absolute;
+        bottom: 29px;
+        left: 28px;
+        border-radius: 50%;
+        width: 116px;
+        height: 116px;
+        background: #23373d3d;
+        align-items: center;
+        justify-content: center;
+      }
+      #stick i {
+        display: block;
+        border-radius: 50%;
+        width: 44%;
+        height: 44%;
+        background: #fffceb8c;
+        border: 1px solid #fff8de;
+      }
+      #ball {
+        position: absolute;
+        right: 27px;
+        bottom: 34px;
+        width: 74px;
+        height: 74px;
+        background: #174b4bba;
+      }
+      #photo {
+        position: absolute;
+        right: 15px;
+        bottom: 14px;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      #photo:hover {
+        opacity: 1;
+      }
+      @media (pointer: coarse) {
+        #photo {
+          opacity: 0.8;
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (pointer: coarse), (max-width: 790px) {
+        #stick {
+          display: flex;
+        }
+        #ball {
+          display: grid;
+        }
+        #tips {
+          display: none;
+        }
+        header {
+          left: 16px;
+          top: 18px;
+          gap: 6px;
+        }
+        header svg {
+          width: 38px;
+        }
+        h1 {
+          font-size: 29px;
+        }
+        #place {
+          font-size: 8px;
+          letter-spacing: 1px;
+          margin-top: 4px;
+        }
+        nav {
+          top: 18px;
+          right: 14px;
+          gap: 6px;
+        }
+        button {
+          width: 36px;
+          height: 36px;
+        }
+        button svg {
+          width: 18px;
+        }
+        #distance {
+          top: 69px;
+          right: 14px;
+          bottom: auto;
+          font-size: 10px;
+        }
+        #compass {
+          width: 80px;
+          height: 80px;
+        }
+        #info,
+        #record {
+          bottom: 173px;
+          top: auto;
+          max-width: 78vw;
+          font-size: 13px;
+          white-space: normal;
+        }
+      }
+      @media (max-height: 495px) {
+        #distance {
+          top: 68px;
+          right: 14px;
+          bottom: auto;
+          font-size: 10px;
+        }
+        #compass {
+          width: 59px;
+          height: 59px;
+        }
+        #plan {
+          max-width: calc(102vh - 78px);
+        }
+        #info,
+        #record {
+          bottom: 19px;
+        }
+        #stick {
+          width: 96px;
+          height: 96px;
+        }
+      }
+      #distance {
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      #atlas {
+        position: fixed;
+        inset: 0;
+        background: #132f32c9;
+        backdrop-filter: blur(6px);
+        display: grid;
+        place-content: center;
+        cursor: pointer;
+      }
+      #atlas div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+        font-size: 14px;
+      }
+      #atlas strong {
+        font: italic bold 27px Georgia;
+      }
+      #here {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: clamp(11px, 2vw, 15px);
+        color: #fff2cd;
+      }
+      #here::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: #cc3722;
+        border: 2px solid #fff3c9;
+        border-radius: 50%;
+      }
+      @media(max-width: 525px), (max-height: 480px) {
+        #atlas div {font-size: 11px}
+        #atlas strong {font-size: 20px}
+      }
+      #plan {
+        width: min(95vw, calc(87.72vh - 68px), 1120px);
+        height: auto;
+        border: 3px solid #fff3ca;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" aria-label="Yelburnu kasabası"></canvas>
+    <div id="shade"></div>
+    <div id="hud">
+      <header>
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6">
+          <path d="M10 33A18 18 0 1 1 46 33 Q39 28 28 33 T10 33" fill="currentColor" stroke="none" />
+          <path d="M28 2v5M16 5l2 4M7 13l4 3M3 24h4M40 5l-2 4M49 13l-4 3M53 24h-4" />
+          <path d="M4 36q9 6 24 1t24 0M10 44q7 4 18 0t18-1M19 50q5 2 16-1" stroke="#fff7d2" />
+        </svg>
+        <div>
+          <h1>Yelburnu</h1>
+          <div id="place">Evimizin önü</div>
+        </div>
+      </header>
+      <nav>
+        <button id="reset" aria-label="Evin önüne dön" title="Evin önüne dön (R)">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9v11H10v-7h4v7h4.5V9" /></svg>
+        </button>
+        <button id="turn" aria-label="Geriye bak" title="Geriye bak (C)">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 9a9 5.5 0 1 1-1 5m1-9v5h5" />
+            <circle cx="12" cy="12" r="1.7" />
+          </svg>
+        </button>
+        <button id="hide" title="Arayüzü gizle (H)" aria-label="Arayüzü gizle">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 7h4l2-3h6l2 3h4v13H3z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+      </nav>
+      <div id="tips">
+        <span><kbd>WASD</kbd> Yürü</span><span><kbd>Shift</kbd> Koş</span><span><kbd>Sürükle</kbd> Bak</span
+        ><span><kbd>Boşluk</kbd> Sektir</span><span><kbd>M</kbd> Harita</span>
+      </div>
+      <div id="distance"><canvas id="compass" width="300" height="300"></canvas><span id="left"></span></div>
+      <div id="record" hidden><span></span><i></i></div>
+      <div id="info" hidden></div>
+      <div id="stick"><i></i></div>
+      <button id="ball">Sektir</button>
+    </div>
+    <button id="photo" hidden aria-label="Arayüzü göster">H</button>
+    <div id="atlas" hidden>
+      <div><strong>Yelburnu</strong><span id="here"></span><span>M · Kapat</span></div>
+      <canvas id="plan" width="1400" height="1596"></canvas>
+    </div>
+    <div id="cover">
+      <h1>Yelburnu</h1>
+      <p>Yelburnu hazırlanıyor…</p>
+    </div>
+    <script>
+      /*game*/
+    </script>
+  </body>
+</html>

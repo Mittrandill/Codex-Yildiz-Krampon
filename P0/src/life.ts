@@ -1,4 +1,6 @@
-import { homes, onLand, solids, venues } from './town.ts'
+import { diningRoom, dine, hasParcel, shareLunch } from './diner.ts'
+import { atelier, atTailor } from './tailor.ts'
+import { homes, isOpen, onLand, solids, venues } from './town.ts'
 import { act, checkpoint, go, type Career, type Walk } from './career.ts'
 import type { Match } from './match.ts'
 
@@ -40,6 +42,28 @@ export const town = [
 ]
 export const obstacles = [...town, ...solids]
 export const outside = (c: Career) => c.page === 'square'
+const shops = {
+  diner: { props: diningRoom, exit: 'exitDiner' },
+  tailor: { props: atelier, exit: 'exitTailor' },
+}
+type Shop = keyof typeof shops
+export const isShop = (id: string): id is Shop => Object.hasOwn(shops, id)
+export const propsFor = (c: Career) => (isShop(c.page) ? shops[c.page].props : outside(c) ? town : room)
+
+function shopDoor(c: Career, name: Shop) {
+  const w = c.walk!
+  const venue = venues.find((v) => v.id === name)!
+  if (c.page === name) {
+    c.page = 'square'
+    Object.assign(w, { x: venue.spot.x, z: venue.spot.z + 0.8, yaw: 0 })
+    return true
+  }
+  if (!outside(c) || !isOpen(venue, c.minute)) return false
+  if (w.square) w.square.ball = null
+  c.page = name
+  Object.assign(w, { x: 0, z: 1.69, yaw: Math.PI })
+  return true
+}
 const gate = town.find((p) => p.id === 'pitch')!
 
 export function leavePitch(c: Career, match: Match) {
@@ -53,7 +77,7 @@ export function leavePitch(c: Career, match: Match) {
   return true
 }
 export const roaming = (c: Career) =>
-  ['window', 'morning', 'breakfast', 'home', 'evening', 'square'].includes(c.page)
+  isShop(c.page) || ['window', 'morning', 'breakfast', 'home', 'evening', 'square'].includes(c.page)
 
 export function enter(c: Career): Walk {
   c.oranges ??= 0
@@ -73,17 +97,17 @@ export function enter(c: Career): Walk {
       yaw: first ? 1.99 : 0.32,
     }
   }
-  if (!outside(c) && !night) c.page = 'home'
+  if (!outside(c) && !night && !isShop(c.page)) c.page = 'home'
   return c.walk
 }
 export const distance = (p: Prop, x: number, z: number) =>
   Math.hypot(Math.max(0, Math.abs(p.x - x) - p.w / 2), Math.max(0, Math.abs(p.z - z) - p.d / 2))
 
-export function canStand(open: boolean, x: number, z: number, margin = 0.25) {
-  if (open) {
+export function canStand(open: boolean | Shop, x: number, z: number, margin = 0.25) {
+  if (open === true) {
     if (!onLand(x, z)) return false
   } else if (Math.abs(x) > 5.51 || Math.abs(z) > 3.19) return false
-  return !(open ? obstacles : room).some(
+  return !(typeof open === 'string' ? shops[open].props : open ? obstacles : room).some(
     (p) =>
       p.w &&
       Math.abs(p.x - x) < p.w / 2 + margin &&
@@ -93,7 +117,7 @@ export function canStand(open: boolean, x: number, z: number, margin = 0.25) {
 }
 export function move(c: Career, dx: number, dz: number) {
   const w = c.walk!
-  const open = outside(c)
+  const open = isShop(c.page) ? c.page : outside(c)
   const x = w.x,
     z = w.z
   const count = Math.ceil(Math.hypot(dx, dz) / 0.095)
@@ -110,7 +134,7 @@ export function visible(c: Career, id: string) {
   if (id === 'bed') return c.page === 'evening'
   if (id === 'door') return c.page !== 'evening'
   if (id === 'sink') return !c.walk!.filled
-  if (id === 'asya') return c.passes < 3
+  if (id === 'asya') return c.passes < 3 || hasParcel(c)
   return true
 }
 export function nearby(c: Career) {
@@ -118,7 +142,7 @@ export function nearby(c: Career) {
   let best: Prop | undefined,
     range = Infinity
   const w = c.walk!
-  for (const p of outside(c) ? town : room) {
+  for (const p of propsFor(c)) {
     if (!visible(c, p.id)) continue
     const d = distance(p, w.x, w.z)
     if (d < (p.w ? 0.98 : 1.12) && d < range) {
@@ -144,6 +168,11 @@ export function use(c: Career) {
   if (!target) return false
   const w = c.walk!
   w.yaw = Math.atan2(target.x - w.x, target.z - w.z)
+  if (isShop(c.page)) {
+    if (target.id === shops[c.page].exit) return shopDoor(c, c.page)
+    return c.page === 'diner' ? dine(c, target.id) : atTailor(c, target.id)
+  }
+  if (isShop(target.id)) return shopDoor(c, target.id)
   switch (target.id) {
     case 'ball':
       w.touched = true
@@ -177,6 +206,7 @@ export function use(c: Career) {
     case 'bed':
       return act(c, 'sleep')
     case 'asya':
+      if (hasParcel(c)) return shareLunch(c)
       if (w.square) w.square.ball = null
       c.page = 'street'
       break

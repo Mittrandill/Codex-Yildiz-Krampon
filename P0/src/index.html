@@ -154,6 +154,47 @@
           <div id="chartFrame"><canvas id="townPlan"></canvas><div id="you" hidden></div></div>
           <div class="directory"><span id="where"></span><div id="connections"></div></div><div class="chartBar"><select id="destination"></select><span id="chartNote"></span><button id="clearRoute"></button></div>
         </aside>
+        <div id="recipeBook" hidden role="dialog" aria-modal="true" aria-labelledby="recipeTitle">
+          <div class="recipePage">
+            <div class="recipeSketch">
+              <span id="recipeSource"></span>
+              <svg viewBox="0 0 280 178" aria-hidden="true">
+                <defs>
+                  <linearGradient id="crust" x2=".15" y2="1">
+                    <stop stop-color="#fac476"/><stop offset=".62" stop-color="#dc8740"/><stop offset="1" stop-color="#b9632d"/>
+                  </linearGradient>
+                </defs>
+                <ellipse cx="136" cy="134" rx="114" ry="19" fill="#cc935d" opacity=".28"/>
+                <g transform="rotate(-10 140 95)" stroke="#733e24" stroke-width="2.5" stroke-linejoin="round">
+                  <path fill="#c9793c" d="M30 95Q21 139 77 140L208 138Q247 137 246 97Z"/>
+                  <path fill="#f8cd81" d="M28 96Q137 77 246 94Q258 114 223 117L54 119Q23 119 28 96Z"/>
+                  <path fill="#71833d" d="M25 89Q3 107 42 106Q50 126 72 107Q102 119 114 105Q126 128 153 105Q166 120 192 105Q223 124 225 105Q267 112 246 87Z"/>
+                  <path fill="#f8e2ab" d="M37 77Q88 64 125 79L128 95L94 105L39 95ZM133 74L230 73L246 92L207 102L143 95Z"/>
+                  <path fill="#729594" d="M38 78L109 75L124 86L76 94L31 88ZM132 70L218 67L241 80L201 89L147 84Z"/>
+                  <path fill="#d64f27" d="M20 66Q19 88 73 83L112 76Q145 89 175 77Q224 91 251 70L242 57Z"/>
+                  <path fill="url(#crust)" d="M18 63Q17 32 70 28L181 23Q248 20 254 62Q251 75 210 71L56 74Q12 77 18 63Z"/>
+                  <path fill="none" stroke="#ffdc96" stroke-width="8" stroke-linecap="round" d="M83 33Q58 39 55 55M126 30Q101 36 100 55M172 28Q148 34 144 53M215 32Q196 35 192 52"/>
+                  <path fill="none" stroke="#fff3bb" stroke-linecap="round" d="M41 51l4-2m38 9 3-3m30-11 4 1m11 10 3 2m38-13 4 2m29 7 3-2m17-7 3 1"/>
+                </g>
+              </svg>
+              <div id="recipeNote"></div>
+            </div>
+            <div class="recipeText">
+              <h2 id="recipeTitle"></h2>
+              <div id="recipeFish"></div><div id="recipeTomato"></div>
+              <p id="recipeMethod"></p>
+              <button id="closeRecipe"></button>
+            </div>
+          </div>
+        </div>
+        <div id="fitting" hidden role="dialog" aria-modal="true" aria-labelledby="designName">
+          <div class="fitLabel"><strong id="designName"></strong><span id="printName"></span></div>
+          <div class="fitActions">
+            <button id="leaveFitting"></button>
+            <button id="turnShirt"></button>
+            <button id="wearShirt"></button>
+          </div>
+        </div>
         <div id="keepHud" hidden>
           <div><b id="series"></b><span id="personalBest"></span></div>
           <div id="when"></div><div id="powerTrack"><i></i></div>
