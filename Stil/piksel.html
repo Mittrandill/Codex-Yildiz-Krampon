@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yıldız Krampon · Piksel karşılaştırması</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a191e;color:#fff2d6;font:600 15px system-ui;min-height:100svh;display:grid;place-items:center}
+main{width:min(100%,1280px,calc((100svh - 140px)*16/9));min-width:min(700px,100%)}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header,footer{padding:14px 8px}
+h1{font-size:18px;margin:0} b{color:#ffcc65}
+a,button,span{font:inherit;text-decoration:none;color:#fff4d9;background:#142d35;border:1px solid #3e5056;border-radius:7px;padding:.5em .95em}
+button{cursor:pointer}
+button[aria-pressed=true],a.play{background:#ffce69;border-color:#ffce69;color:#17252a}
+figure{margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#111b2a;--x:38%}
+img,figure input{width:100%;height:100%;inset:0;position:absolute;image-rendering:pixelated}
+#old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+figure input{margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid #ffce69}
+i{position:absolute;left:var(--x);top:0;bottom:0;border-left:2px solid ivory;pointer-events:none;filter:drop-shadow(1px 1px 2px #101926)}
+i:after{content:'↔';position:absolute;top:50%;transform:translate(-52%,-50%);font:700 23px system-ui;border-radius:50%;background:#ffce69;color:#071c24;padding:4px 10px 8px}
+span{position:absolute;bottom:3%;background:#08171fe6;font-size:.9em;left:2%}
+span:last-of-type{left:auto;right:2%}
+small{color:#bbd3d4;font-size:14px}
+@media(max-width:700px){body{font-size:12px}main{min-width:100%}small{font-size:12px}header,footer{justify-content:center}}
+</style>
+<main>
+<header><h1><b>★</b> Yıldız Krampon <b>·</b> Yelburnu</h1>
+<nav aria-label="Sahne"><button id="street" aria-pressed="true">Mahalle</button><button id="field" aria-pressed="false">Taş Saha</button></nav>
+<nav><a href="onizleme/Piksel.mp4">▶ Yürüyüş ve gol</a><a class="play" href="index.html#mahalle-2">Oyna ↗</a></nav></header>
+<figure>
+<img id="fresh" src="onizleme/sokak-sonra.png" alt="Yeni sürüm">
+<img id="old" src="onizleme/sokak-once.png" alt="Önceki sürüm">
+<span>Önce</span><span>Şimdi</span><i></i>
+<input aria-label="Önceki sürümün gösterilen yüzdesi" type="range" min="0" max="100" value="38">
+</figure>
+<footer><small>İki sürümü karşılaştırmak için çizgiyi sürükle veya ok tuşlarını kullan.</small>
+<nav><button data-x="100">Önce</button><button data-x="50">Yarı yarıya</button><button data-x="0">Şimdi</button></nav></footer>
+</main>
+<script>
+const find=s=>document.querySelector(s),slider=find('input')
+function split(value){
+  slider.value=value
+  find('figure').style.setProperty('--x',value+'%')
+  find('span').hidden=value<13
+  find('span:last-of-type').hidden=value>87
+  find('i').hidden=value==0||value==100
+}
+slider.oninput=()=>split(slider.value)
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>split(b.dataset.x))
+function scene(street){
+  const name=street?'sokak':'saha'
+  find('#old').src='onizleme/'+name+'-once.png'
+  find('#fresh').src='onizleme/'+name+'-sonra.png'
+  find('#street').setAttribute('aria-pressed',street)
+  find('#field').setAttribute('aria-pressed',!street)
+  find('.play').href='index.html'+(street?'#mahalle-2':'')
+}
+find('#street').onclick=()=>scene(true)
+find('#field').onclick=()=>scene(false)
+</script>
+</html>

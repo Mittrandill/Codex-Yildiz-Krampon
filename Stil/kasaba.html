@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yelburnu • Yıldız Krampon</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcf69;--mint:#87dec2;--ink:#0c2428;--line:#355257}
+body{margin:0;background:#07181c;color:#fff4d9;font:600 15px 'Segoe UI',sans-serif;min-height:100svh;display:grid;place-items:center}
+button,a,input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--ink);text-decoration:none;padding:.65em 1em;border-radius:9px}
+button,a{cursor:pointer;touch-action:manipulation}
+button:hover,a:hover{border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+.primary,button[aria-pressed=true]{background:var(--gold);color:#18272d;border-color:var(--gold);font-weight:800}
+main{width:min(100%,calc((100svh - 98px)*16/9))}
+header,footer,.row,nav{display:flex;align-items:center;gap:10px}
+header,footer{justify-content:space-between;padding:0 14px}
+header{height:58px}footer{height:40px;color:#b6ccc7;font-size:13px}
+strong{font-size:1.2em}b{color:var(--gold)}
+figure{margin:0;position:relative}
+#game{width:100%;display:block;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+#mini{position:absolute;right:1.6%;top:3%;width:15%;border:2px solid #ffdaa4b8;border-radius:7px;cursor:pointer;background:#203237}
+#act,#toast{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;box-shadow:0 3px 22px #1a0b2555}
+#act{border-color:#ffd472c7;background:#0c2226f5}
+#toast{top:3%;bottom:auto;padding:.55em 1em;background:#082629ed;color:#fff3c9;border-radius:8px;pointer-events:none}
+#act small{display:block;color:#fbd482;margin-top:3px}
+dialog{width:min(1510px,98vw);max-width:none;max-height:98svh;border:1px solid #62746c;background:#0b2126;color:inherit;border-radius:16px;padding:0}
+dialog::backdrop{background:#040c13e8}
+dialog header{border-bottom:1px solid var(--line)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) min(27%,330px)}
+article{align-self:center;padding:16px}
+#chart{position:relative;line-height:0;overflow:hidden;border:2px solid #8d8663;border-radius:9px}
+#map{width:100%;cursor:crosshair}
+aside{background:#0f2b30;border-left:1px solid var(--line);padding:15px;display:flex;flex-direction:column;gap:12px;max-height:calc(98svh - 60px);min-height:0}
+input{width:100%;background:#06191c}
+nav{flex-wrap:wrap;gap:5px}
+nav button{font-size:13px;padding:5px 9px}
+#results{overflow-y:auto;height:min(32vw,42vh);scrollbar-color:#457277 var(--ink)}
+#results button{width:100%;display:block;text-align:left;border-width:0 0 1px;border-radius:0;padding:10px;background:transparent}
+#results .chosen{background:#205050;color:var(--gold);border-left:3px solid}
+small{color:#a3c9be;font-size:.85em;font-weight:500}
+#results small,#info small{display:block;margin-top:3px}
+#info{min-height:3.2em}
+#go{flex:1}
+#legend{display:flex;justify-content:space-between;padding:10px 2px 0;gap:10px;color:#bcd2ce;font-size:13px}
+@media(max-width:960px),(max-height:610px){
+body{font-size:12px}main{width:min(100%,calc((100svh - 44px)*16/9))}header{height:44px;padding:0 6px}footer,.brand{display:none}
+aside,article{padding:7px}aside{gap:5px}nav button{font-size:11px;padding:4px 6px}#legend{font-size:10px}.layout{grid-template-columns:1fr 235px}#mini{width:13%}
+}
+@media(max-width:670px) and (orientation:portrait){
+.layout{display:flex;flex-direction:column}#results{height:23svh}#act{bottom:2%}#legend{flex-wrap:wrap}nav{gap:3px}dialog{width:100vw}header{gap:5px}#toast{left:3%;transform:none}
+}
+</style>
+<main>
+<header><a href="index.html">← <span class="brand">Yıldız </span>Krampon</a><strong id="area">Yelburnu</strong><button class="primary" id="open">Harita · M</button></header>
+<figure>
+<canvas id="game" width="640" height="360" aria-label="Yelburnu ve Limankent"></canvas>
+<canvas id="mini" width="210" height="130" title="Haritayı aç"></canvas>
+<div id="toast" role="status">Sokaklar hazırlanıyor…</div>
+<button id="act" hidden></button>
+</figure>
+<footer><span>WASD / Oklar　Yürü　　 Shift　Koş　　 E　Etkileşim</span><span>Tıkla ve yürü　　 M　Harita　　 Esc　Rotayı bırak</span></footer>
+</main>
+<dialog id="atlas">
+<header><strong><b>Yelburnu</b>　/　Limankent</strong><button id="close">Kapat　×</button></header>
+<div class="layout">
+<article>
+<div id="chart"><canvas id="map" width="1680" height="1040" aria-label="Bir hedef seç"></canvas></div>
+<div id="legend"><span><b>★</b> Buradasın　 •　 Haritaya dokunarak hedef seç</span><span id="count"></span></div>
+</article>
+<aside>
+<input id="search" type="search" autocomplete="off" placeholder="İsim, ev veya mekân ara" aria-label="Adres ara">
+<nav aria-label="Yer türü"></nav>
+<div id="results"></div>
+<div id="info"></div>
+<div class="row"><button class="primary" id="go">Yürüyerek git</button><button id="jump" title="Haritayı incelerken beklemeden seçili konuma geç">Hızlı git</button></div>
+</aside>
+</div>
+</dialog>
+<script src="dunya.js"></script>
+</html>

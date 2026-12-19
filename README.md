@@ -2,6 +2,12 @@
 
 Yelburnu’nda iki taş arasında oynanan 3’e 3 mahalle futbolu. **Kariyer** ile kendi futbolcunu oluşturup ilk yaz haftasına başla. **Hızlı maç** veya Enter ile doğrudan Asya ve Rüzgâr’ın takımına katıl.
 
+## HD-2D kasaba
+
+[Yelburnu ve Limankent’i gez](Stil/kasaba.html) · [Haritaya bak](Stil/onizleme/harita.png) · [Kısa turu izle](Stil/onizleme/Kasaba.mp4) · [Devam günlüğü](DEVAM_GUNLUGU.md)
+
+`Stil/kasaba.html` dosyasını tarayıcıda aç. **M** ile haritadan bir adres seç, **E** ile istasyonda trene bin. Bu dış dünya denemesi aşağıdaki kariyer oyunundan ayrı çalışır.
+
 ## Oyna
 
 [Oyun dosyasını](P0/dist/Yildiz-Krampon.html) bilgisayarında WebGL 2 destekleyen bir tarayıcıyla aç. Dosya çevrimdışı çalışır. Kariyer kaydın bu tarayıcıda ve oyunu açtığın adreste tutulur. Hızlı maç sekmeyi kapattığında sona erer.

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yıldız Krampon • Yelburnu</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#08191d;color:ivory;font:600 clamp(12px,1.05vw,16px) 'Segoe UI',sans-serif;display:grid;min-height:100svh;place-items:center}
+main{width:min(100%, calc((100svh - 124px)*16/9));min-width:min(100%,680px)}
+header,footer,nav,.tools,button,.score,.top{display:flex;align-items:center}
+header,footer,.top{justify-content:space-between}
+header{height:68px;padding:0 10px}
+.brand{font:bold italic clamp(14px,1.55vw,24px) Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:-.6px}
+.brand span{color:#ffcf55}
+nav{gap:3px;background:#10292e;border:1px solid #254148;padding:3px;border-radius:10px}
+button{justify-content:center;gap:.55em;font:inherit;cursor:pointer;color:#c3d8d7;background:none;border:0;padding:.64em 1em;border-radius:7px;touch-action:manipulation}
+button:hover{color:white;background:#ffffff19}
+button[aria-pressed=true],.resume{background:#ffcf55;color:#0a242b}
+.tools{gap:6px}
+.town{color:#ffcf55;text-decoration:none;padding:6px}
+.tools button{border:1px solid #365054}
+#streetAction{white-space:normal;max-width:85%;width:max-content;color:#ffe6a6}
+main.walk #pause,main.walk #demo,main.walk #concept,main.walk #reset,main.walk .score,main.walk .touch section,main.walk footer span{display:none}
+main.walk footer::before{content:"1 / 2 / 3   Stil　 ·　 WASD   Yürü　 ·　 E   Konuş　 ·　 M   Maça dön"}
+#pixels{image-rendering:pixelated}
+@media(max-width:1080px),(max-height:660px){.brand{display:none}.tools button{padding:6px}}
+@media(max-width:655px){header{height:auto;flex-wrap:wrap;justify-content:center;gap:3px}}
+kbd{font:700 .88em 'Segoe UI',sans-serif;border:1px solid #ffffff35;border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:white}
+button b{opacity:.6;font:800 .8em monospace}
+figure{margin:0 auto;position:relative;aspect-ratio:16/9;isolation:isolate;overflow:hidden;background:#0d292e;touch-action:none;user-select:none}
+canvas,figure img,.overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.top{position:absolute;inset:3% 2.3% auto;pointer-events:none}
+.score,#place,.notice{background:#061b22ed;border:1px solid #fff3;border-radius:8px;padding:.5em .85em;box-shadow:0 3px 20px #00191e40}
+.score{gap:.85em;font-weight:800}
+.score strong{font-size:1.35em;line-height:1;font-variant-numeric:tabular-nums}
+.score time{font-variant-numeric:tabular-nums;color:#ffda7d}
+.score em{width:10px;height:16px;transform:skew(-12deg);background:#10cbb4}
+.score em:last-of-type{background:#f35737}
+#place{font-size:.92em}
+#square{position:absolute;right:2.3%;top:3%;background:#ffce69;color:#132d31;font-weight:800;box-shadow:0 3px 20px #00191e40}
+.notice{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}
+.overlay{display:grid;place-content:center;justify-items:center;gap:1em;background:#0014219c;backdrop-filter:blur(4px)}
+.overlay strong{font-size:2em}
+footer{color:#b6c7c8;padding:0 10px;height:52px;gap:9px}
+footer span{white-space:nowrap}
+[hidden]{display:none!important}
+.touch{display:none}
+dialog{border:1px solid #335059;padding:0;background:#08191d;color:ivory;width:min(96vw,148svh);border-radius:10px}
+dialog::backdrop{background:#000c}
+dialog video{display:block;width:100%;aspect-ratio:16/9}
+dialog header{height:46px;padding:0 16px}
+@media(max-width:1030px){.brand{display:none}.tools button{padding:.55em}}
+@media(pointer:coarse){.touch{display:flex;justify-content:space-between;position:absolute;align-items:end;bottom:2%;width:100%;padding:1%;pointer-events:none}
+.touch>*{pointer-events:auto;touch-action:none}
+#pad,.touch button{background:#071d28a1;border:1px solid #fff8;border-radius:50%;color:white;width:10vw;height:10vw}
+#pad{width:16vw;height:16vw;display:grid;place-items:center;font-size:24px}
+.touch section{display:flex;gap:4px}.notice{bottom:20%}}
+@media(max-width:920px){#grid{display:none}}
+@media(max-width:820px),(max-height:490px){.brand,footer,button b{display:none}main{width:min(100%,calc((100svh - 48px)*16/9));min-width:0}
+header{padding:0;height:46px}button{padding:7px}.tools{gap:2px}.top{font-size:10px}}
+@media(max-width:510px){header{height:auto;flex-wrap:wrap;gap:4px;justify-content:center;padding:6px}#place{display:none}.notice{font-size:10px}}
+</style>
+<main>
+<header>
+<div class="brand"><span>★ Yıldız</span> Krampon</div>
+<nav aria-label="Görünüm"><button><b>1</b>Arcade</button><button><b>2</b>HD-2D</button><button><b>3</b>3B</button></nav>
+<div class="tools"><a class="town" href="kasaba.html">Kasaba</a><button id="grid" hidden aria-pressed="false" title="B · Pikselleri tam kat büyüt veya pencereye sığdır">Tam piksel</button><button id="mode">Mahalle</button><button id="video">Üçünü izle</button><button id="demo" title="Aynı golü izle (G)">Golü izle</button><button id="concept">Konsept</button><button id="pause" title="Duraklat veya sürdür (Esc)">Duraklat</button><button id="reset" title="Maçı yeniden başlat (R)" aria-label="Yeniden başlat">↻</button></div>
+</header>
+<figure>
+<canvas id="world" width="1600" height="900"></canvas>
+<canvas id="grass" width="1600" height="900"></canvas>
+<canvas id="pixels" width="640" height="360" hidden></canvas>
+<canvas id="village" hidden></canvas>
+<canvas id="scene" width="1600" height="900"></canvas>
+<div class="top"><div class="score"><em></em><strong id="score"></strong><em></em><time></time><span id="side"></span></div><button id="place" style="pointer-events:auto;color:ivory"></button></div>
+<button id="square" title="T · Sahil ve meydan arasında geçiş yap" hidden>Çınaraltı →</button>
+<div class="touch"><div id="pad">✥</div><section><button data-code="ShiftLeft">Depar</button><button data-code="KeyJ">Pas</button><button data-code="KeyL">Şut</button></section></div>
+<div id="message" class="notice"></div>
+<button id="streetAction" class="notice" hidden></button>
+<div class="overlay" hidden><strong id="state"></strong><button class="resume">Devam et</button></div>
+<img alt="Sanat hedefi" id="art" hidden>
+</figure>
+<footer><span><kbd>WASD</kbd> Hareket</span><span><kbd>Shift</kbd> Depar</span><span><kbd>J</kbd> Pas / İste</span><span><kbd>L</kbd> Şut / Baskı</span><span><kbd>I</kbd> Orta / Müdahale</span><span><kbd>Boşluk</kbd> Çalım</span><span><kbd>F</kbd> Tam ekran</span></footer>
+<dialog><header><span id="clipTitle"></span><button id="back">Kapat ✕</button></header>
+<video controls loop playsinline preload="none" src="onizleme/Yildiz-Krampon.mp4"></video></dialog>
+</main>
+<script src="oyun.js"></script>
+</html>
